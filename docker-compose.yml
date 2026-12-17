@@ -1,0 +1,19 @@
+services:
+  streamvault:
+    build: .
+    container_name: streamvault
+    restart: unless-stopped
+    stop_signal: SIGINT        # lets active recordings close their files cleanly
+    stop_grace_period: 60s
+    ports:
+      - "127.0.0.1:8686:8686"   # only nginx on this server can reach it (people go through the website).
+                                # Need http://SERVER-IP:8686 directly? change to "8686:8686" (less safe).
+    environment:
+      # SV_BEHIND_PROXY: "1"     # set when nginx/caddy/cloudflare is in front
+      # SV_IP_ALLOW: "1.2.3.4"   # IPs/ranges the auto-ban never touches (comma-separated)
+      # SV_RATE_LIMIT: "600"     # requests per minute per IP before "slow down"
+      TZ: America/Chicago
+    volumes:
+      - ./storage:/srv/streamvault   # config.yaml, data/, downloads/ (all your recordings)
+      # ^ ALL your data lives in ./storage. Updates only replace the code, never this folder.
+      #   data/backups/ gets a copy of the archive list, accounts and Activity log on every start.

@@ -1,0 +1,47 @@
+version: 2
+settings:
+  download_dir: downloads
+  check_interval: 90
+  check_workers: 4
+  quality: best
+  youtube_live_from_start: true
+  vod_workers: 2
+  vod_sync_interval: 60
+  vod_limit: 5
+  impersonate_sites: ""
+  impersonate_target: chrome
+  cookies_from_browser: ''
+  cookies_file: ''
+  upcoming_check_interval: 30
+  on_live_command: ''
+  on_recording_done_command: ''
+  on_offline_command: ''
+  web_host: 127.0.0.1
+  web_port: 8686
+export:
+  local_archive:
+    enabled: true
+  # quax / lain are always on with these fixed settings (edits here are ignored)
+  quax:
+    enabled: true
+    types: live,vod,clip
+    max_mb: 256
+    split_large: true
+  lain:
+    enabled: true
+    types: live,vod,clip
+    max_mb: 1000
+    split_large: true
+    api_url: https://pomf2.lain.la/upload.php
+channels:
+- key: kick:example
+  platform: kick
+  name: example
+  url: https://kick.com/example
+  auto_record: true
+  auto_vods: false
+  vod_limit: null
+  youtube_tab: streams
+auth:
+  password_hash: ''
+  secret_key: ''

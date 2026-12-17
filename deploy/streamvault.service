@@ -1,0 +1,27 @@
+# systemd service for running StreamVault on a Linux server without Docker.
+#   sudo cp deploy/streamvault.service /etc/systemd/system/
+#   (edit User= and the paths below)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now streamvault
+#   journalctl -u streamvault -f      # logs
+[Unit]
+Description=StreamVault live stream recorder + archive
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=streamvault
+WorkingDirectory=/opt/streamvault
+Environment=SV_HOST=127.0.0.1
+Environment=SV_PORT=8686
+Environment=SV_BEHIND_PROXY=1
+Environment=SV_SECURE_COOKIE=1
+ExecStartPre=-/opt/streamvault/.venv/bin/pip install -q -U yt-dlp[default,curl-cffi]
+ExecStart=/opt/streamvault/.venv/bin/python streamvault.py run --no-browser
+# SIGINT lets active recordings close their files cleanly
+KillSignal=SIGINT
+TimeoutStopSec=60
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

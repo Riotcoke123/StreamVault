@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="StreamVault">
+<circle cx="60" cy="60" r="52" fill="none" stroke="#FF3B4E" stroke-width="9"/>
+<circle cx="60" cy="60" r="40" fill="none" stroke="#F4F1EA" stroke-width="4" stroke-dasharray="3 7.47"/>
+<circle cx="60" cy="60" r="30" fill="#F4F1EA"/>
+<path d="M52 45 L52 75 L77 60 Z" fill="#0B0F17" stroke="#0B0F17" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="94" cy="22" r="9" fill="#FF3B4E" stroke="#0B0F17" stroke-width="4"/>
+</svg>

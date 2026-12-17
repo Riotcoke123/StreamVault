@@ -1,0 +1,7 @@
+.venv
+__pycache__
+config.yaml
+data
+downloads
+storage
+*.bat
