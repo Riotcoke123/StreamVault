@@ -161,6 +161,8 @@ class AvatarFetcher:
                 url = _twitch_photo_url(ch)
             elif ch["platform"] == "tiktok":
                 url = _tiktok_photo_url(ch)
+            elif ch["platform"] == "rumble":
+                url = None                      # no cheap lookup; the dashboard shows the Rumble logo
             else:
                 url = _youtube_photo_url(ch, cfg.ytdlp_auth_opts())
             if not url:
@@ -187,6 +189,8 @@ class AvatarFetcher:
                 url = _twitch_photo_url(ch)
             elif ch["platform"] == "tiktok":
                 url = _tiktok_photo_url(ch)
+            elif ch["platform"] == "rumble":
+                url = None                      # no cheap lookup; the dashboard shows the Rumble logo
             else:
                 url = _youtube_photo_url(ch, cfg.ytdlp_auth_opts())
             if not url:

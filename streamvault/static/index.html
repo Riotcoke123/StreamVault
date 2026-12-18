@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>StreamVault</title>
-<meta name="description" content="StreamVault records YouTube, Kick, Twitch and TikTok live streams automatically, downloads VODs and clips, and keeps a private, searchable archive.">
+<meta name="description" content="StreamVault records YouTube, Kick, Twitch, TikTok and Rumble live streams automatically, downloads VODs and clips, and keeps a private, searchable archive.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0B0F17">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
@@ -348,12 +348,12 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
 <div class="modal" id="addModal"><div class="mbox">
  <div class="mtabs"><button data-pane="pAdd" class="on">Add streamers</button><button data-pane="pRec">Record a live URL</button></div>
  <div class="mpane on" id="pAdd">
-  <textarea id="chIn" placeholder="One per line, for example:&#10;https://www.youtube.com/@channel&#10;https://kick.com/channel&#10;https://www.twitch.tv/channel&#10;https://www.tiktok.com/@user"></textarea>
+  <textarea id="chIn" placeholder="One per line, for example:&#10;https://www.youtube.com/@channel&#10;https://kick.com/channel&#10;https://www.twitch.tv/channel&#10;https://www.tiktok.com/@user&#10;https://rumble.com/c/channel"></textarea>
   <div class="row" style="margin-top:12px;gap:18px"><label class="chk fit"><input type="checkbox" id="chRec" checked> Record when live</label><label class="chk fit"><input type="checkbox" id="chVod"> Auto-download VODs</label></div>
   <div class="mfoot"><button class="btn" data-close>Cancel</button><button class="btn pri" onclick="addCh()">Add</button></div>
  </div>
  <div class="mpane" id="pRec">
-  <input id="oneUrl" placeholder="https://kick.com/..., https://www.twitch.tv/..., https://www.tiktok.com/@user/live or a YouTube live video URL">
+  <input id="oneUrl" placeholder="https://kick.com/..., https://www.twitch.tv/..., https://www.tiktok.com/@user/live, https://rumble.com/v...html or a YouTube live video URL">
   <p class="small mute" style="margin:10px 0 0">Starts recording right away. It shows up under Active Jobs.</p>
   <div class="mfoot"><button class="btn" data-close>Cancel</button><button class="btn pri" onclick="recOne()">● Record</button></div>
  </div>
@@ -723,7 +723,7 @@ async function dl(){const r=await post('/api/download',{urls:$('#dlUrls').value,
 function imp(){const f=$('#impFile').files[0];if(!f)return toast('Pick a file',1);const fd=new FormData();fd.append('file',f);fd.append('title',$('#impTitle').value);fd.append('source_url',$('#impSrc').value);fd.append('channel',$('#impCh').value);fd.append('tags',$('#impTags').value);fd.append('note',$('#impNote').value);
  const x=new XMLHttpRequest();x.open('POST','/api/import');x.setRequestHeader('X-StreamVault','1');x.upload.onprogress=e=>$('#impProg').textContent='Uploading '+Math.round(e.loaded/e.total*100)+'%';x.onload=()=>{$('#impProg').textContent='';if(x.status<300){toast('Added to archive');['#impFile','#impTitle','#impSrc','#impCh','#impTags','#impNote'].forEach(s=>$(s).value='');refresh()}else toast('Import failed',1)};x.send(fd)}
 const KEEPH=()=>(S&&S.keep_hours)||48;
-const LABELS={keep_videos_hours:'Delete videos from the server after (hours, 0 = keep forever). Archive entries and upload links stay.',download_dir:'Download folder',check_interval:'Check every (seconds)',check_workers:'Parallel live checks',quality:'Quality',youtube_live_from_start:'YouTube: record from stream start',direct_hls:'Kick & Twitch: Direct HLS Capture (ffmpeg from the live edge, auto-reconnect)',vod_workers:'Parallel VOD downloads',vod_sync_interval:'Auto VOD sync every (minutes)',vod_limit:'Newest VODs per channel per sync',cookies_from_browser:'Use login cookies from browser (chrome, firefox, edge…)',cookies_file:'…or cookies.txt path',impersonate_sites:'Act like a browser on these sites (fixes HTTP 403)',impersonate_target:'Browser to act like (chrome, edge, safari, firefox)',upcoming_check_interval:'Check scheduled streams every (seconds)',on_live_command:'Run this command when a channel goes live (optional)',on_recording_done_command:'Run this command when a recording is saved (optional)',on_offline_command:'Run this command when a channel goes offline (optional)',web_host:'Dashboard host',web_port:'Dashboard port'};
+const LABELS={keep_videos_hours:'Delete videos from the server after (hours, 0 = keep forever). Archive entries and upload links stay.',download_dir:'Download folder',check_interval:'Check every (seconds)',check_workers:'Parallel live checks',quality:'Quality',youtube_live_from_start:'YouTube: record from stream start',direct_hls:'Twitch: Direct HLS Capture (ffmpeg from the live edge, auto-reconnect)',vod_workers:'Parallel VOD downloads',vod_sync_interval:'Auto VOD sync every (minutes)',vod_limit:'Newest VODs per channel per sync',cookies_from_browser:'Use login cookies from browser (chrome, firefox, edge…)',cookies_file:'…or cookies.txt path',impersonate_sites:'Act like a browser on these sites (fixes HTTP 403)',impersonate_target:'Browser to act like (chrome, edge, safari, firefox)',upcoming_check_interval:'Check scheduled streams every (seconds)',on_live_command:'Run this command when a channel goes live (optional)',on_recording_done_command:'Run this command when a recording is saved (optional)',on_offline_command:'Run this command when a channel goes offline (optional)',web_host:'Dashboard host',web_port:'Dashboard port'};
 async function loadSet(){SET=await (await fetch('/api/settings')).json();
  $('#setForm').innerHTML=Object.entries(SET.settings).map(([k,v])=>{const lab=LABELS[k]||k;
   if(typeof v==='boolean')return `<label class="chk" style="margin:10px 0"><input type="checkbox" data-k="${k}" ${v?'checked':''}> ${esc(lab)}</label>`;
