@@ -1,6 +1,6 @@
 # StreamVault
 
-StreamVault is a web app that **monitors YouTube, Kick and Twitch channels and records them automatically the moment they go live**. It also **downloads VODs and clips** (from those three, **Rumble**, and 1,000+ other sites yt-dlp supports; Rumble is download-only, with no live recording) and keeps everything in a **searchable archive**. Every file is saved as **MP4**, and each one has a **⬇ Download MP4** button that saves it to whatever PC you're browsing from. Items can also be **exported** to other sites: they go to qu.ax and pomf2.lain.la automatically.
+StreamVault is a web app that **monitors YouTube, Kick, Twitch, TikTok and Rumble channels and records them automatically the moment they go live**. It also **downloads VODs and clips** (from those sites and 1,000+ others yt-dlp supports) and keeps everything in a **searchable archive**. Every file is saved as **MP4**, and each one has a **⬇ Download MP4** button that saves it to whatever PC you're browsing from. Items can also be **exported** to other sites: they go to qu.ax and pomf2.lain.la automatically.
 
 You run it on a server or any always-on PC and sign in from any browser. Everyone gets their own account, and only sees and controls their own streamers and recordings.
 
@@ -125,6 +125,7 @@ Downloads support resuming, so a big VOD that gets interrupted picks up where it
 ```
 https://www.youtube.com/@name   @name   youtube:@name   https://www.youtube.com/channel/UC…
 https://kick.com/name           kick:name
+https://rumble.com/c/name       rumble:name   https://rumble.com/user/name
 ```
 
 ## 4. How the live monitor works
@@ -166,9 +167,9 @@ config.yaml         ← settings, channels, export config
 ```
 
 
-### Direct HLS Capture (Kick and Twitch lives)
+### Direct HLS Capture (Twitch lives)
 
-Kick and Twitch live recordings don't go through yt-dlp's downloader. StreamVault asks yt-dlp only
+Twitch live recordings don't go through yt-dlp's downloader. StreamVault asks yt-dlp only
 for the stream's direct HLS (`.m3u8`) address and headers, then pipes that straight into ffmpeg,
 which copies the stream (no re-encoding) starting at the **live edge**. If ffmpeg stops while the
 channel is still live (a dropped connection, an expired playlist, a CDN switch), StreamVault
@@ -176,8 +177,12 @@ resolves the address again within a few seconds and keeps recording into `… pa
 `… part3.mp4` and so on; when the address can't be resolved any more, the stream has ended and the
 parts are archived together. The Active Jobs card shows "direct HLS" (and "reconnecting…" between
 parts). If the address can't be resolved at the start, that recording falls back to yt-dlp.
-Settings → *Kick & Twitch: Direct HLS Capture* turns it off. YouTube lives still use yt-dlp
+Settings → *Twitch: Direct HLS Capture* turns it off. YouTube lives still use yt-dlp
 (needed for "record from stream start").
+
+Kick and Rumble lives are always recorded with yt-dlp. If yt-dlp can't open the stream right as
+the channel goes live (Kick often answers 404 for the first moments), StreamVault waits 20 seconds
+and tries again, up to 4 tries, before marking the recording failed.
 
 ### Twitch
 
@@ -204,8 +209,10 @@ back. If a photo can't be loaded, the coloured initials are shown instead.
 Paste Rumble video links (`https://rumble.com/v…html`) or a whole channel (`https://rumble.com/c/name`)
 on the **Downloads** page. They're saved as MP4 under `rumble/<channel>/VODs/`, archived and uploaded
 like any other VOD. StreamVault always acts like Chrome on Rumble (it refuses plain download
-requests), which needs `curl-cffi` (installed by `start.bat`/`start.sh`/Docker). Rumble channels
-can't be added to the live monitor, and a Rumble stream that is live right now is skipped.
+requests), which needs `curl-cffi` (installed by `start.bat`/`start.sh`/Docker). On the Downloads
+page a Rumble stream that is live right now is skipped; to record it live, add the channel
+(`https://rumble.com/c/name`) to the monitor or paste the video link into **Record a URL**.
+Rumble live streams are recorded with yt-dlp into `rumble/<channel>/Live/`.
 
 ## 6. Exports to other sites
 

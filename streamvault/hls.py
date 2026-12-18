@@ -1,4 +1,4 @@
-"""Direct HLS Capture for Kick and Twitch live streams.
+"""Direct HLS Capture for Twitch live streams (Kick and Rumble are recorded with yt-dlp).
 
 Instead of letting yt-dlp download the stream, StreamVault asks yt-dlp only for the stream's
 direct HLS (.m3u8) address and the headers it needs, then pipes that straight into ffmpeg:
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import procs
 
-PLATFORMS = ("kick", "twitch")
+PLATFORMS = ("twitch",)       # Kick: yt-dlp only (its m3u8 lookups 404 too often for direct HLS)
 
 
 def hls_format(quality: str) -> str:

@@ -32,9 +32,9 @@ DEFAULT_SETTINGS = {
     "vod_sync_interval": 60,
     # How many of the newest VODs to consider per channel per sync.
     "vod_limit": 5,
-    # Kick and Twitch live recordings: resolve the stream's direct HLS address and record it
-    # straight with ffmpeg from the live edge, reconnecting into a new part if it drops.
-    # Off = record them with yt-dlp like YouTube.
+    # Twitch live recordings: resolve the stream's direct HLS address and record it straight
+    # with ffmpeg from the live edge, reconnecting into a new part if it drops.
+    # Off = record with yt-dlp like YouTube. Kick and Rumble always record with yt-dlp.
     "direct_hls": True,
     # Sites that refuse plain download requests (HTTP 403). For these, yt-dlp's built-in
     # --impersonate sends requests the way a normal browser would (needs curl-cffi).
@@ -134,20 +134,13 @@ class Config:
             self.auth.update(data.get("auth") or {})
             had_pw = bool(self.auth.pop("password_hash", None))   # login removed: forget the old password
             (self.data_dir / "initial-password.txt").unlink(missing_ok=True)
-            # v3: Rumble removed - drop Rumble channels and Rumble from the impersonate list
-            sites = [x for x in str(self.settings.get("impersonate_sites") or "").replace(",", " ").split()
-                     if x.lower() != "rumble"]
-            dropped_site = len(sites) != len(str(self.settings.get("impersonate_sites") or "").replace(",", " ").split())
-            self.settings["impersonate_sites"] = " ".join(sites)
+            dropped_site = False
             self.channels = []
             dropped = 0
             for ch in data.get("channels") or []:
                 ch.pop("auto_clips", None)      # Kick clips are Downloads-page only now
                 if ch.pop("auto_chat", None) is not None:   # chat saving was removed
                     dropped_site = True
-                if ch.get("platform") == "rumble":
-                    dropped += 1
-                    continue
                 merged = {**DEFAULT_CHANNEL, **ch}
                 self.channels.append(merged)
             if any(k in (data.get("settings") or {}) for k in ("record_live_chat", "vod_chat", "youtube_chat_backfill")):
@@ -256,7 +249,7 @@ class Config:
         return ""
 
     def impersonate_map(self) -> dict:
-        return {p: self.impersonate_for(p) for p in ("youtube", "kick", "other") if self.impersonate_for(p)}
+        return {p: self.impersonate_for(p) for p in ("youtube", "kick", "rumble", "other") if self.impersonate_for(p)}
 
     def ytdlp_auth_args(self, platform: str | None = None) -> list[str]:
         args = []

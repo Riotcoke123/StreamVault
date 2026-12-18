@@ -21,7 +21,7 @@ from .avatars import AvatarFetcher, avatar_dir
 from . import hls
 from .config import Config, format_for
 from .exporters import EXPORTERS, ExportSkipped
-from .platforms import RUMBLE_MSG, LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, is_rumble, parse_channel, platform_of_url, vods_url
+from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, is_rumble, parse_channel, platform_of_url, vods_url
 
 log = logging.getLogger("streamvault")
 
@@ -66,6 +66,11 @@ class Recording:
         self._stop_requested = False
         self.from_start = False
         self.method = "yt-dlp"
+        self.attempts = 0
+
+    # yt-dlp tries before a recording that produced nothing is marked failed
+    YTDLP_TRIES = 4
+    YTDLP_RETRY_WAIT = 20      # seconds between tries
 
     def start(self) -> None:
         s = self.engine.config.settings
@@ -112,8 +117,12 @@ class Recording:
         ]
         if from_start:
             args.append("--live-from-start")
+        if self.channel["platform"] in ("kick", "rumble"):
+            # keep going through short CDN hiccups instead of ending the recording
+            args += ["--retries", "10", "--fragment-retries", "20", "--retry-sleep", "fragment:exp=1:10"]
         self.from_start = from_start
-        args.append(self.live.url)
+        args.append(self.live.url or self.channel["url"])
+        self.attempts += 1
         self.proc = procs.spawn(args)
         self.status = "recording"
         threading.Thread(target=self._pump, name=f"rec-{self.channel['key']}", daemon=True).start()
@@ -132,7 +141,22 @@ class Recording:
                 self.files.append(Path(line[10:]))
             else:
                 self.log.append(line)
-        self._complete(self.proc.wait())
+        code = self.proc.wait()
+        if code != 0 and not self._stop_requested and not self._found_files() \
+                and self.attempts < self.YTDLP_TRIES:
+            # Nothing recorded yet: the stream's playlist often isn't ready the moment a channel
+            # shows as live (Kick answers 404). Wait a little and try again before giving up.
+            self.status = "reconnecting"
+            self.log.append(f"yt-dlp couldn't start the recording (try {self.attempts}/{self.YTDLP_TRIES}); "
+                            f"retrying in {self.YTDLP_RETRY_WAIT}s")
+            for _ in range(self.YTDLP_RETRY_WAIT):
+                if self._stop_requested:
+                    break
+                time.sleep(1)
+            if not self._stop_requested:
+                self._start_ytdlp()
+                return
+        self._complete(code)
 
     def _complete(self, code: int) -> None:
         self.ended = time.time()
@@ -771,8 +795,6 @@ class Engine:
 
     def record_url(self, url: str, owner: str | None = None) -> Recording:
         """Record any live URL right now (one-off, not tied to a saved channel)."""
-        if is_rumble(url):
-            raise ValueError(RUMBLE_MSG)
         plat = platform_of_url(url)
         fake = {"key": f"oneoff:{uuid.uuid4().hex[:6]}", "platform": plat if plat != "other" else "other",
                 "name": "one-off", "url": url}
