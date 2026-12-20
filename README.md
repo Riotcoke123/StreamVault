@@ -204,15 +204,18 @@ back. If a photo can't be loaded, the coloured initials are shown instead.
 ### Rumble (live + videos)
 
 **Live:** add a Rumble streamer on the dashboard as `https://rumble.com/c/name`,
-`https://rumble.com/user/name` or `rumble:name`. Rumble has no "/live" address for a channel, so
-each check lists the channel's 4 newest videos with yt-dlp and asks yt-dlp whether any of them is on
-air (or scheduled). When one is, it's recorded **with yt-dlp** (Direct HLS isn't used for Rumble)
+`https://rumble.com/user/name` or `rumble:name`. Rumble has no "/live" address for a channel, and
+yt-dlp can no longer read Rumble's channel pages, so each check reads the channel's **Live** tab
+(`rumble.com/c/name/livestreams`) directly: the page carries a list of its streams with each one's
+status (on air, scheduled or ended). When one is on air, it's recorded **with yt-dlp** (Direct HLS isn't used for Rumble)
 into `rumble/<name>/Live/`, converted to MP4, archived and exported like any other live recording.
 A Rumble stream that's live right now can also be recorded once with *Record a live URL now*
 (paste its `https://rumble.com/v…html` link).
 
 **Videos:** paste Rumble video links (`https://rumble.com/v…html`) or a whole channel
 (`https://rumble.com/c/name`) on the **Downloads** page, or turn on VOD sync for a Rumble streamer.
+A channel link is turned into its list of video links by StreamVault (same page data as above) and
+those are handed to yt-dlp.
 They're saved as MP4 under `rumble/<channel>/VODs/`. The Downloads page skips a stream that's live
 right now (use the live monitor for that).
 

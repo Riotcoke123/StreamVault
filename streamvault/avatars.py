@@ -56,19 +56,8 @@ def _tiktok_photo_url(ch: dict) -> str | None:
 
 def _rumble_photo_url(ch: dict) -> str | None:
     """The channel's photo from its public Rumble page (Rumble refuses plain requests: act like Chrome)."""
-    from curl_cffi import requests as creq
-    r = creq.get(ch["url"], impersonate="chrome", timeout=25)
-    r.raise_for_status()
-    html = r.text
-    for pat in (r'<img[^>]+class="[^"]*channel-header--thumb[^"]*"[^>]+src="([^"]+)"',
-                r'<img[^>]+src="([^"]+)"[^>]+class="[^"]*channel-header--thumb[^"]*"',
-                r'class="[^"]*channel-header--thumb[^"]*"[^>]*style="[^"]*url\(([^)]+)\)',
-                r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"'):
-        m = re.search(pat, html, re.I)
-        if m:
-            url = m.group(1).strip("'\" ")
-            return ("https:" + url) if url.startswith("//") else url
-    return None
+    from .platforms import rumble_channel_thumb, rumble_channel_url, rumble_get
+    return rumble_channel_thumb(rumble_get(rumble_channel_url(ch["url"]) or ch["url"]))
 
 
 TWITCH_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko"   # the public web client id twitch.tv itself uses

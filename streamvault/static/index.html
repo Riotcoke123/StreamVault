@@ -191,6 +191,7 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
 .tag{display:inline-block;background:var(--panel2);border-radius:6px;padding:0 6px;margin:2px 4px 0 0;font-size:12px;color:var(--mute)}
 .exp{font-size:11px;padding:1px 6px;border-radius:6px;margin-right:4px;border:1px solid var(--line2)}.exp.ok{color:var(--greentx)}.exp.bad{color:var(--redtx)}.exp.skip{color:var(--mute)}
 .warnbox{background:#2a1f0b;border:1px solid #6b4a10;color:#ffd38a;padding:10px 14px;border-radius:12px;margin-bottom:16px}
+.keepbox{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line2);color:var(--text);padding:10px 14px;border-radius:12px;margin-bottom:16px;font-size:13.5px;line-height:1.45}.keepbox svg{flex:0 0 18px;width:18px;height:18px;color:var(--warn);margin-top:1px}.keepbox b{color:var(--warn);font-weight:600}.keepbox span.m{color:var(--mute)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
 .empty{color:var(--mute);padding:14px 0}
 .li{padding:10px 0;border-bottom:1px solid var(--line)}.li:last-child{border-bottom:0}
@@ -236,6 +237,7 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
  <div class="vsep"></div><h1 id="pageTitle">Dashboard</h1>
 </div>
 <main>
+<div id="keepNote" class="keepbox" role="note" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Videos stay on this server for <b id="keepHrs">48 hours</b>, then they're deleted automatically. Use <b>⬇ Download</b> to save the ones you want to keep before then. <span class="m">Archive entries and the qu.ax / pomf2 upload links stay.</span></div></div>
 <div id="ffwarn" class="warnbox" style="display:none">ffmpeg wasn't found. Live recording and MP4 conversion need it. Install ffmpeg and make sure it's on your PATH, then restart StreamVault.</div>
 
 <!-- DASHBOARD -->
@@ -651,6 +653,7 @@ let lastAdm=null;
 function render(){
  renderMe();if(isAdm()!==lastAdm){lastAdm=isAdm();renderHead()}
  $('#ffwarn').style.display=S.ffmpeg?'none':'block';
+ {const kh=Math.round(+S.keep_hours||0);$('#keepNote').style.display=kh>0?'flex':'none';if(kh>0)$('#keepHrs').textContent=kh===1?'1 hour':kh+' hours';}
  const recs=S.channels.filter(c=>c.recording).length+S.oneoff_recordings.length;
  $('#recCount').style.display=recs?'inline':'none';$('#recCount').textContent=recs;
  renderJobs();renderTable();

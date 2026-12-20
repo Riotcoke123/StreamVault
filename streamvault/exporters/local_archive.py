@@ -25,7 +25,7 @@ class LocalArchiveExporter(Exporter):
         rows = build_rows(self.engine.archive.snapshot(), root)
         (root / "archive.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
         page = root / "archive.html"
-        page.write_text(render_page(rows), encoding="utf-8")
+        page.write_text(render_page(rows, keep_hours=self.engine.keep_hours()), encoding="utf-8")
         return page
 
 
@@ -48,10 +48,15 @@ def build_rows(items: list[dict], root: Path) -> list[dict]:
         return rows
 
 
-def render_page(rows: list[dict], base: str = "") -> str:
-    """The archive page for these rows. `base` (e.g. "/files/") is where the file links point."""
+def render_page(rows: list[dict], base: str = "", keep_hours: float = 48) -> str:
+    """The archive page for these rows. `base` (e.g. "/files/") is where the file links point.
+    `keep_hours`: how long videos stay on the server (shown as a notice; 0 = kept forever, no notice)."""
     data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
-    page = PAGE.replace("__DATA__", data)
+    hrs = int(round(float(keep_hours or 0)))
+    note = (f'<div class="keep">⏳ Videos stay on this server for only {hrs} hour{"s" if hrs != 1 else ""}, '
+            "then they're deleted automatically. Download the ones you want to keep before then. "
+            "Archive entries and upload links stay.</div>") if hrs > 0 else ""
+    page = PAGE.replace("__KEEPNOTE__", note).replace("__DATA__", data)
     if base:
         page = page.replace("<head>", f'<head><base href="{html.escape(base)}">', 1)
     return page
@@ -84,12 +89,13 @@ input{flex:1;min-width:220px}main{padding:16px 24px;display:grid;gap:10px}
 .youtube{color:#ff5a5a}.kick{color:var(--acc)}.rumble{color:#85c742}.twitch{color:#a970ff}.gone{color:#fbbf24;font-size:13px;margin:6px 0}.tiktok{color:#25f4ee}
 video{width:100%;max-height:70vh;margin-top:10px;border-radius:8px;background:#000}
 button{background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:4px 10px;cursor:pointer;margin-top:8px;font:inherit;font-size:13px}
+.keep{margin:14px 24px 0;padding:10px 14px;border:1px solid #6b4a10;background:#2a1f0b;color:#ffd38a;border-radius:10px;font-size:14px}
 .count{color:var(--mute);font-size:13px}.dl{font-size:13px;color:var(--acc);margin-left:6px}
 </style></head><body>
 <header><h1>StreamVault Archive</h1><input id="q" placeholder="Search title, channel, tag, note…">
 <select id="p"><option value="">All platforms</option><option>youtube</option><option>kick</option><option>twitch</option><option>tiktok</option><option>rumble</option><option>other</option></select>
 <select id="ty"><option value="">All types</option><option value="live">Live recordings</option><option value="vod">VODs</option><option value="clip">Clips</option></select>
-<span class="count" id="c"></span></header><main id="list"></main>
+<span class="count" id="c"></span></header>__KEEPNOTE__<main id="list"></main>
 <script>
 const LOGO={kick:'/img/kick.png',youtube:'/img/youtube.png',twitch:'/img/twitch.png',tiktok:'/img/tiktok.png',rumble:'/img/rumble.svg'};
 const DATA=__DATA__;const $=s=>document.querySelector(s);
@@ -104,7 +110,7 @@ $('#list').innerHTML=rows.map((r,i)=>`<div class="it"><div class="t">${esc(r.tit
 ${r.source_url?` · <a href="${esc(r.source_url)}" target="_blank" rel="noopener">source</a>`:''}
 ${(r.tags||[]).map(t=>' #'+esc(t)).join('')}${r.note?'<br>'+esc(r.note):''}</div>
 ${(r.files||[]).filter(f=>/\\.(mp4|webm|mkv|ts|m4a|mp3)$/i.test(f)).map(f=>`<button onclick="play(this,'${encodeURI(f)}')">▶ ${esc(f.split('/').pop())}</button> <a class="dl" href="${encodeURI(f)}" download>⬇ Download</a>`).join(' ')}
-${r.gone?'<div class="gone">Video deleted from the server after 48 hours'+((r.links||[]).length?': watch or download it from the links below.':'.')+'</div>':''}
+${r.gone?'<div class="gone">Video deleted from the server'+((r.links||[]).length?': watch or download it from the links below.':'.')+'</div>':''}
 ${(r.links||[]).map(([n,u])=>` <a class="dl" href="${esc(u)}" target="_blank" rel="noopener">⬇ ${esc(n)} ↗</a>`).join('')}</div>`).join('');}
 function play(btn,src){const v=document.createElement('video');v.controls=true;v.autoplay=true;v.src=src;btn.replaceWith(v)}
 ['#q','#p','#ty'].forEach(s=>$(s).addEventListener('input',render));render();

@@ -9,8 +9,8 @@ from yt_dlp.utils import DownloadError
 
 PLATFORMS = ("youtube", "kick", "twitch", "tiktok", "rumble")
 
-# How many of a Rumble channel's newest videos to look at for a live (or scheduled) stream
-RUMBLE_SCAN = 4
+RUMBLE_UNREADABLE_MSG = ("Couldn't read this Rumble channel page (Rumble may be blocking this server, "
+                         "or it changed its page layout)")
 
 
 def parse_channel(text: str) -> dict:
@@ -106,6 +106,95 @@ def _rumble(name: str, kind: str = "c") -> dict:
     kind = "user" if kind.lower() == "user" else "c"
     return {"key": f"rumble:{name.lower()}", "platform": "rumble", "name": name,
             "url": f"https://rumble.com/{kind}/{name}"}
+
+
+def rumble_channel_url(url: str) -> str | None:
+    """https://rumble.com/c/name or /user/name, without any tab (/videos, /livestreams) or query."""
+    m = re.match(r"^(?:https?://)?(?:www\.|m\.)?rumble\.com/(c|user)/([\w.-]+)", str(url).strip(), re.I)
+    return f"https://rumble.com/{m.group(1).lower()}/{m.group(2)}" if m else None
+
+
+def rumble_get(url: str, impersonate: str = "chrome") -> str:
+    """Rumble refuses plain requests (HTTP 403): fetch the page acting like a browser."""
+    from curl_cffi import requests as creq
+    r = creq.get(url, impersonate=impersonate or "chrome", timeout=25)
+    r.raise_for_status()
+    return r.text
+
+
+_RUMBLE_GRID_RE = re.compile(r'<rum-videos-grid[^>]*>\s*<script type="application/json">(.*?)</script>', re.S)
+
+
+def rumble_page_videos(html: str) -> list[dict] | None:
+    """The videos a Rumble channel page lists, from the JSON in its <rum-videos-grid>.
+    [] when the page lists none; None when the page doesn't look like a channel page at all."""
+    import json
+    blocks = _RUMBLE_GRID_RE.findall(html or "")
+    if not blocks:
+        return [] if "channel-header" in (html or "") else None
+    out = []
+    for b in blocks:
+        try:
+            data = json.loads(b)
+        except ValueError:
+            continue
+        for it in data.get("items") or []:
+            if isinstance(it, dict) and it.get("object_type", "video") == "video" and it.get("url"):
+                out.append(it)
+    return out
+
+
+def rumble_channel_thumb(html: str) -> str | None:
+    """The channel's profile photo URL from its page."""
+    for pat in (r'<img[^>]+class="[^"]*channel-header--(?:img|thumb)[^"]*"[^>]+src="([^"]+)"',
+                r'<img[^>]+src="([^"]+)"[^>]+class="[^"]*channel-header--(?:img|thumb)[^"]*"',
+                r'<meta[^>]+property=["\']?og:image["\']?[^>]+content=["\']?([^"\'\s>]+)',
+                r'"by":\{[^{}]*?"thumb":"(https?:[^"]+)"'):
+        m = re.search(pat, html or "", re.I)
+        if m:
+            url = m.group(1).replace("\\/", "/").strip("'\" ")
+            return ("https:" + url) if url.startswith("//") else url
+    return None
+
+
+def rumble_channel_video_urls(url: str, limit: int | None = None, impersonate: str = "chrome",
+                              max_pages: int = 40) -> list[str]:
+    """Finished videos on a Rumble channel, newest first (live/scheduled streams left out).
+    `url` may be the channel or one of its tabs (/videos, /livestreams)."""
+    base = rumble_channel_url(url)
+    m = re.search(r"rumble\.com/(?:c|user)/[\w.-]+/(videos|livestreams|shorts)", str(url), re.I)
+    if m:
+        base += "/" + m.group(1).lower()
+    urls: list[str] = []
+    for page in range(1, max_pages + 1):
+        try:
+            html = rumble_get(base if page == 1 else f"{base}?page={page}", impersonate)
+        except Exception as e:
+            if page > 1 and "404" in str(e):
+                break
+            raise
+        vids = rumble_page_videos(html)
+        if vids is None:
+            if page == 1:
+                raise RuntimeError(RUMBLE_UNREADABLE_MSG)
+            break
+        new = [v["url"] for v in vids if v.get("livestream_status") not in (1, 2)
+               and not v.get("live_placeholder") and v["url"] not in urls]
+        if not vids or not new and not any(v.get("livestream_status") in (1, 2) for v in vids):
+            break
+        urls += new
+        if limit and len(urls) >= limit:
+            return urls[:limit]
+    return urls
+
+
+def rumble_error(e: Exception) -> str:
+    msg = str(e)
+    if "403" in msg:
+        return "Rumble refused the request (HTTP 403). It may be blocking this server's IP."
+    if "404" in msg:
+        return "That Rumble channel wasn't found (HTTP 404). Check the channel name."
+    return _short(msg)
 
 
 def _rumble_from_text(t: str) -> dict:
@@ -236,33 +325,26 @@ class LiveChecker:
         return LiveResult("offline")
 
     def _check_rumble(self, channel: dict) -> LiveResult:
-        """Rumble has no /live address for a channel: list the channel's newest videos with yt-dlp
-        and ask yt-dlp about each one. A stream that's on air reports live_status == is_live."""
+        """Rumble has no /live address for a channel, and yt-dlp's Rumble channel reader no longer
+        understands Rumble's channel pages. So read the channel's Live tab ourselves: it embeds a
+        JSON list of its streams, where livestream_status is 2 = on air, 1 = scheduled, 0 = ended."""
         try:
-            with self._ydl("rumble", extract_flat="in_playlist", playlistend=RUMBLE_SCAN) as ydl:
-                pl = ydl.extract_info(channel["url"], download=False)
-        except DownloadError as e:
-            return self._classify_error(e)
-        entries = [e for e in ((pl or {}).get("entries") or []) if e and (e.get("url") or e.get("webpage_url"))]
-        if not entries:
-            return LiveResult("offline")
-        upcoming = first_error = None
-        errors = 0
-        checked = entries[:RUMBLE_SCAN]
-        for ent in checked:
-            res = self._check_simple(ent.get("url") or ent["webpage_url"], "rumble")
-            if res.status == "live":
-                return res
-            if res.status == "upcoming" and upcoming is None:
-                upcoming = res
-            elif res.status == "error":
-                errors += 1
-                first_error = first_error or res
-        if upcoming:
-            return upcoming
-        if first_error and errors == len(checked):
-            return first_error          # Rumble refused every video we looked at
-        return LiveResult("offline")
+            html = rumble_get(rumble_channel_url(channel["url"]) + "/livestreams",
+                              self.impersonate.get("rumble") or "chrome")
+        except Exception as e:
+            return LiveResult("error", message=rumble_error(e))
+        videos = rumble_page_videos(html)
+        if videos is None:
+            return LiveResult("error", message=RUMBLE_UNREADABLE_MSG)
+        upcoming = None
+        for v in videos:
+            st = v.get("livestream_status")
+            if st == 2 or (v.get("live") is True and not v.get("duration") and st != 0):
+                return LiveResult("live", url=v.get("url"), title=v.get("title"),
+                                  video_id=v.get("permalink_id") or v.get("eid"))
+            if (st == 1 or v.get("live_placeholder")) and upcoming is None:
+                upcoming = LiveResult("upcoming", url=v.get("url"), title=v.get("title"))
+        return upcoming or LiveResult("offline")
 
     @staticmethod
     def _classify_error(e: Exception) -> LiveResult:

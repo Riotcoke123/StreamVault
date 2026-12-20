@@ -21,7 +21,7 @@ from .avatars import AvatarFetcher, avatar_dir
 from . import hls
 from .config import Config, format_for
 from .exporters import EXPORTERS, ExportSkipped
-from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, parse_channel, platform_of_url, vods_url
+from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, parse_channel, platform_of_url, vods_url, rumble_channel_url, rumble_channel_video_urls, rumble_error
 
 log = logging.getLogger("streamvault")
 
@@ -296,8 +296,24 @@ class VodJob:
             n = self.limit or cfg.settings.get("vod_limit", 5)
             args += ["--playlist-end", str(n),
                      "--match-filter", "live_status!=is_live & live_status!=is_upcoming & live_status!=post_live"]
-        args.append(self.url)
+        args += self._targets()
         return args
+
+    def _targets(self) -> list[str]:
+        """What to hand yt-dlp. yt-dlp can't read Rumble channel pages any more, so a Rumble
+        channel (Downloads page or VOD sync) is turned into its list of video links here."""
+        if platform_of_url(self.url) == "rumble" and rumble_channel_url(self.url):
+            limit = (self.limit or self.engine.config.settings.get("vod_limit", 5)) if self.kind == "sync" else None
+            try:
+                urls = rumble_channel_video_urls(self.url, limit=limit,
+                                                 impersonate=self.engine.config.impersonate_for("rumble"))
+            except Exception as e:
+                self.log.append(f"Couldn't list the Rumble channel's videos: {rumble_error(e)}")
+                return [self.url]
+            self.log.append(f"Rumble channel: {len(urls)} video(s) found")
+            if urls:
+                return urls
+        return [self.url]
 
     def run(self) -> None:
         if self._cancel:

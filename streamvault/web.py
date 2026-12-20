@@ -525,7 +525,7 @@ def create_app(engine: Engine) -> Flask:
         me = g.user["name"].lower()
         with engine.archive._lock:
             items = [dict(i) for i in engine.archive.items if is_admin() or (i.get("owner") or "").lower() == me]
-        page = render_page(build_rows(items, root), base="/files/")
+        page = render_page(build_rows(items, root), base="/files/", keep_hours=engine.keep_hours())
         return app.response_class(page, mimetype="text/html")
 
     def may_read_file(rel: str) -> bool:
