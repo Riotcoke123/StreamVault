@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Safe StreamVault update (Docker).
 #
-#   ./update.sh               get the new code, build it while the current version keeps
+#   bash update.sh            get the new code (git pull, if this folder is a git clone), build it while the current version keeps
 #                             recording, then switch over once nothing is recording,
 #                             downloading or uploading (the switch itself takes seconds)
 #   ./update.sh --max-wait=60 same, but switch after 60 minutes even if a stream is still live
@@ -35,8 +35,12 @@ field() {  # field NAME -> number from status.json (0 if StreamVault isn't runni
   grep -o "\"$1\": *[0-9]*" "$STATUS" | grep -o '[0-9]*$' || echo 0
 }
 
-echo "== Getting the new code"
-git pull --ff-only
+if [ -d .git ]; then
+  echo "== Getting the new code"
+  git pull --ff-only
+else
+  echo "== Not a git folder: using the code already in this folder (copy the new files in first)"
+fi
 echo "== Building the new version (the current one keeps recording meanwhile)"
 $DC build
 

@@ -110,7 +110,8 @@ and Activity) into `storage/data/backups/<date-time>/`, keeping the newest 20.
 
 ### Updating without breaking recordings
 
-Update with the script instead of `docker compose up -d --build`:
+`docker compose up -d --build` is safe: recordings in progress are saved and carry on right after
+(see below). To also *wait* until nothing is recording before switching, use the script:
 
 ```bash
 ./update.sh                # pull + build while it keeps recording, switch over once nothing is
