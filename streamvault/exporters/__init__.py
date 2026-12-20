@@ -9,6 +9,7 @@ To add a new destination:
 from __future__ import annotations
 
 from .base import Exporter, ExportSkipped
+from .catbox import CatboxExporter
 from .pomf import LainPomfExporter, QuaxExporter
 from .local_archive import LocalArchiveExporter
 
@@ -16,6 +17,7 @@ EXPORTERS: dict[str, type[Exporter]] = {
     LocalArchiveExporter.name: LocalArchiveExporter,
     QuaxExporter.name: QuaxExporter,
     LainPomfExporter.name: LainPomfExporter,
+    CatboxExporter.name: CatboxExporter,
 }
 
 __all__ = ["EXPORTERS", "Exporter", "ExportSkipped"]

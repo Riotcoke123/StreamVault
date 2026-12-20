@@ -1,6 +1,6 @@
 # StreamVault
 
-StreamVault is a web app that **monitors YouTube, Kick, Twitch, TikTok and Rumble channels and records them automatically the moment they go live**. It also **downloads VODs and clips** (from those, and 1,000+ other sites yt-dlp supports) and keeps everything in a **searchable archive**. Every file is saved as **MP4**, and each one has a **⬇ Download MP4** button that saves it to whatever PC you're browsing from. Items can also be **exported** to other sites: they go to qu.ax and pomf2.lain.la automatically.
+StreamVault is a web app that **monitors YouTube, Kick, Twitch, TikTok and Rumble channels and records them automatically the moment they go live**. It also **downloads VODs and clips** (from those, and 1,000+ other sites yt-dlp supports) and keeps everything in a **searchable archive**. Every file is saved as **MP4**, and each one has a **⬇ Download MP4** button that saves it to whatever PC you're browsing from. Items can also be **exported** to other sites: they go to qu.ax, pomf2.lain.la and catbox.moe automatically.
 
 You run it on a server or any always-on PC and sign in from any browser. Everyone gets their own account, and only sees and controls their own streamers and recordings.
 
@@ -97,7 +97,7 @@ the blocked page).
 
 To save disk space, video files are deleted 48 hours after they arrive on the server (checked every
 15 minutes; recordings and downloads still in progress are never touched). The archive entry stays,
-with its qu.ax / pomf2 links and info, and shows that the video was cleaned up.
+with its qu.ax / pomf2 / catbox links and info, and shows that the video was cleaned up.
 Change the hours (0 = keep forever) in Settings → "Delete videos from the server after".
 Each cleanup is logged in Activity.
 
@@ -234,8 +234,9 @@ Every finished item goes to each enabled exporter (Settings → *Export destinat
 | `local_archive` | **Always on.** Keeps `archive.html` + `archive.json` up to date. Can't be turned off from the dashboard or `config.yaml`. |
 | `quax` | **Always on.** Uploads each file to **qu.ax** (256 MB limit per file, bigger files split into parts) and saves the link. Fixed settings, no account needed. |
 | `lain` | **Always on.** Uploads each file to **pomf2.lain.la** (1 GB limit per file, so most recordings fit without splitting) and saves the link. Fixed settings, no account needed. |
+| `catbox` | **Always on.** Uploads each file to **catbox.moe** anonymously (no userhash is sent; 200 MB limit per file, bigger files split into parts) and saves the link. Fixed settings, no account needed. |
 
-Each item in the Archive tab also has **⬆ qu.ax** and **⬆ pomf2.lain.la** buttons to upload (or re-upload) it to that host on demand.
+Each item in the Archive tab also has **⬆ qu.ax**, **⬆ pomf2.lain.la** and **⬆ catbox.moe** buttons to upload (or re-upload) it to that host on demand.
 
 **Metadata sent with each item:** `type` (live/vod/clip), `platform`, `channel`, `title`, `source_url`, `video_id`, `upload_date`, `duration`, `description`, `tags`, `note`, `archive_id`, `files`.
 

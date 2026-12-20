@@ -21,7 +21,7 @@ settings:
 export:
   local_archive:
     enabled: true
-  # quax / lain are always on with these fixed settings (edits here are ignored)
+  # quax / lain / catbox are always on with these fixed settings (edits here are ignored)
   quax:
     enabled: true
     types: live,vod,clip
@@ -33,6 +33,11 @@ export:
     max_mb: 1000
     split_large: true
     api_url: https://pomf2.lain.la/upload.php
+  catbox:                # anonymous uploads (no userhash)
+    enabled: true
+    types: live,vod,clip
+    max_mb: 200
+    split_large: true
 channels:
 - key: kick:example
   platform: kick

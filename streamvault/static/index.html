@@ -237,7 +237,7 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
  <div class="vsep"></div><h1 id="pageTitle">Dashboard</h1>
 </div>
 <main>
-<div id="keepNote" class="keepbox" role="note" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Videos stay on this server for <b id="keepHrs">48 hours</b>, then they're deleted automatically. Use <b>⬇ Download</b> to save the ones you want to keep before then. <span class="m">Archive entries and the qu.ax / pomf2 upload links stay.</span></div></div>
+<div id="keepNote" class="keepbox" role="note" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Videos stay on this server for <b id="keepHrs">48 hours</b>, then they're deleted automatically. Use <b>⬇ Download</b> to save the ones you want to keep before then. <span class="m">Archive entries and the qu.ax / pomf2 / catbox upload links stay.</span></div></div>
 <div id="ffwarn" class="warnbox" style="display:none">ffmpeg wasn't found. Live recording and MP4 conversion need it. Install ffmpeg and make sure it's on your PATH, then restart StreamVault.</div>
 
 <!-- DASHBOARD -->
@@ -291,7 +291,7 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
 <section id="s-set">
  <div class="grid2">
  <div class="card"><h2>Recording & downloads</h2><div id="setForm"></div></div>
- <div class="card"><h2>Export destinations</h2><p class="small mute">Every finished recording, VOD and clip is uploaded automatically to qu.ax and pomf2.lain.la. Their settings are fixed. Each archive item also has upload buttons for them.</p><div id="expForm"></div></div>
+ <div class="card"><h2>Export destinations</h2><p class="small mute">Every finished recording, VOD and clip is uploaded automatically to qu.ax, pomf2.lain.la and catbox.moe (anonymously). Their settings are fixed. Each archive item also has upload buttons for them.</p><div id="expForm"></div></div>
  </div><div class="row"><span></span><button class="btn pri fit" onclick="saveSet()">Save settings</button></div>
  <div class="card"><div class="list-head"><h2>YouTube sign-in</h2><span class="cnt" id="ckState">…</span></div>
   <p class="small mute" style="margin:0 0 10px">If YouTube says <i>“Sign in to confirm you’re not a bot”</i>, it is blocking this server. Fix it by uploading YouTube cookies:
@@ -670,7 +670,7 @@ function fileLinks(f){const u=rel(f);const n=f.split(/[\\/]/).pop();
  return u?`<div class="ai-acts"><a class="btn sm pri" href="${u}" target="_blank">▶ Play</a><a class="btn sm" href="${u}?download=1" download>⬇ Download</a><span class="small mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(n)}</span></div>`:`<div class="small mute">${esc(n)}</div>`}
 function copyTxt(u){navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast('Couldn’t copy',1))}
 let arcEditing=null;
-const HOSTS=[['quax','qu.ax'],['lain','pomf2.lain.la']];
+const HOSTS=[['quax','qu.ax'],['lain','pomf2.lain.la'],['catbox','catbox.moe']];
 const HOSTL={quax:'qu.ax',lain:'pomf2',catbox:'catbox'};
 function upTo(id,n,l){post('/api/archive/'+id+'/export',{only:n}).then(()=>toast('Uploading to '+l+'…'))}
 const isVid=f=>/\.(mp4|webm|mkv|ts|m4a|mp3)$/i.test(f);
