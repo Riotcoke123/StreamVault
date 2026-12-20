@@ -215,8 +215,10 @@ A Rumble stream that's live right now can also be recorded once with *Record a l
 
 **Videos:** paste Rumble video links (`https://rumble.com/v…html`) or a whole channel
 (`https://rumble.com/c/name`) on the **Downloads** page, or turn on VOD sync for a Rumble streamer.
-A channel link is turned into its list of video links by StreamVault (same page data as above) and
-those are handed to yt-dlp.
+StreamVault finds each video's title, date and HLS playlist in Rumble's page data (a single video
+link is looked up in its channel's list) and yt-dlp downloads the playlist, so Rumble's blocked
+video-info API isn't needed. Videos already downloaded are skipped. If a video can't be found in
+the page data, StreamVault falls back to giving yt-dlp the video link directly.
 They're saved as MP4 under `rumble/<channel>/VODs/`. The Downloads page skips a stream that's live
 right now (use the live monitor for that).
 

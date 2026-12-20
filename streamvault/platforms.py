@@ -157,15 +157,17 @@ def rumble_channel_thumb(html: str) -> str | None:
     return None
 
 
-def rumble_channel_video_urls(url: str, limit: int | None = None, impersonate: str = "chrome",
-                              max_pages: int = 40) -> list[str]:
-    """Finished videos on a Rumble channel, newest first (live/scheduled streams left out).
-    `url` may be the channel or one of its tabs (/videos, /livestreams)."""
+def rumble_channel_videos(url: str, limit: int | None = None, impersonate: str = "chrome",
+                          max_pages: int = 40, include_live: bool = False) -> list[dict]:
+    """Videos on a Rumble channel, newest first, as Rumble's page data (title, url, eid, upload_date,
+    duration, videos[hls]...). Live and scheduled streams are left out unless include_live.
+    `url` may be the channel or one of its tabs (/videos, /livestreams, /shorts)."""
     base = rumble_channel_url(url)
     m = re.search(r"rumble\.com/(?:c|user)/[\w.-]+/(videos|livestreams|shorts)", str(url), re.I)
     if m:
         base += "/" + m.group(1).lower()
-    urls: list[str] = []
+    out: list[dict] = []
+    seen: set = set()
     for page in range(1, max_pages + 1):
         try:
             html = rumble_get(base if page == 1 else f"{base}?page={page}", impersonate)
@@ -178,14 +180,60 @@ def rumble_channel_video_urls(url: str, limit: int | None = None, impersonate: s
             if page == 1:
                 raise RuntimeError(RUMBLE_UNREADABLE_MSG)
             break
-        new = [v["url"] for v in vids if v.get("livestream_status") not in (1, 2)
-               and not v.get("live_placeholder") and v["url"] not in urls]
-        if not vids or not new and not any(v.get("livestream_status") in (1, 2) for v in vids):
+        fresh = [v for v in vids if v["url"] not in seen]
+        if not fresh:
             break
-        urls += new
-        if limit and len(urls) >= limit:
-            return urls[:limit]
-    return urls
+        for v in fresh:
+            seen.add(v["url"])
+            if include_live or (v.get("livestream_status") not in (1, 2) and not v.get("live_placeholder")):
+                out.append(v)
+        if limit and len(out) >= limit:
+            return out[:limit]
+    return out
+
+
+def rumble_channel_video_urls(url: str, limit: int | None = None, impersonate: str = "chrome",
+                              max_pages: int = 40) -> list[str]:
+    """Finished videos' page links on a Rumble channel, newest first."""
+    return [v["url"] for v in rumble_channel_videos(url, limit, impersonate, max_pages)]
+
+
+def _rumble_slug(url: str) -> str | None:
+    m = re.search(r"rumble\.com/(v[0-9a-z]+)(?:[-.]|$)", str(url), re.I)
+    return m.group(1).lower() if m else None
+
+
+def _is_video(v: dict, slug: str) -> bool:
+    u = str(v.get("url") or "").lower()
+    return str(v.get("permalink_id") or "").lower() == slug or f"/{slug}-" in u or u.endswith(f"/{slug}.html")
+
+
+def rumble_find_video(video_url: str, impersonate: str = "chrome", max_pages: int = 40) -> dict | None:
+    """A single Rumble video's page data, found by opening its page, following the link to its
+    channel and looking it up in the channel's list. None if it can't be found."""
+    slug = _rumble_slug(video_url)
+    if not slug:
+        return None
+    html = rumble_get(video_url, impersonate)
+    c = (re.search(r'class="media-by--a"[^>]*href="(?:https://rumble\.com)?(/(?:c|user)/[\w.-]+)', html)
+         or re.search(r'href="(?:https://rumble\.com)?(/(?:c|user)/[\w.-]+)[?"][^>]*rel=author', html))
+    if not c:
+        return None
+    chan = f"https://rumble.com{c.group(1)}"
+    for v in rumble_channel_videos(chan, impersonate=impersonate, max_pages=max_pages, include_live=True):
+        if _is_video(v, slug):
+            return v
+    return None
+
+
+def rumble_video_meta(v: dict) -> dict:
+    """yt-dlp-style metadata for a Rumble video from its page data."""
+    date = re.sub(r"[^0-9]", "", str(v.get("upload_date") or ""))[:8] or None
+    by = v.get("by") or {}
+    return {"title": v.get("title") or "", "id": v.get("permalink_id") or v.get("eid"),
+            "webpage_url": v.get("url"), "upload_date": date, "duration": v.get("duration") or None,
+            "uploader": by.get("name") or by.get("title") or "", "channel": by.get("name") or "",
+            "extractor_key": "Rumble"}
 
 
 def rumble_stream_hls(video: dict) -> str | None:
@@ -194,7 +242,11 @@ def rumble_stream_hls(video: dict) -> str | None:
         if isinstance(f, dict) and f.get("type") == "hls" and str(f.get("url") or "").startswith("http"):
             return f["url"]
     eid = video.get("eid")
-    return f"https://rumble.com/live-hls-dvr/{eid}/playlist.m3u8" if eid and video.get("livestream_status") == 2 else None
+    if not eid:
+        return None
+    if video.get("livestream_status") == 2:
+        return f"https://rumble.com/live-hls-dvr/{eid}/playlist.m3u8"
+    return f"https://rumble.com/hls-vod/{eid}/playlist.m3u8"
 
 
 def _rumble_live_result(v: dict) -> LiveResult:
@@ -204,11 +256,10 @@ def _rumble_live_result(v: dict) -> LiveResult:
 
 def rumble_find_live(video_url: str, impersonate: str = "chrome") -> LiveResult | None:
     """For a Rumble video link that is live right now: find it in its channel's stream list, so it
-    can be recorded from its direct HLS playlist. None if it can't be found there."""
-    m = re.search(r"rumble\.com/(v[0-9a-z]+)", str(video_url), re.I)
-    if not m:
+    can be recorded from its direct HLS playlist. None if it isn't live (or can't be found)."""
+    slug = _rumble_slug(video_url)
+    if not slug:
         return None
-    slug = m.group(1).lower()
     html = rumble_get(video_url, impersonate)
     c = (re.search(r'class="media-by--a"[^>]*href="(?:https://rumble\.com)?(/(?:c|user)/[\w.-]+)', html)
          or re.search(r'href="(?:https://rumble\.com)?(/(?:c|user)/[\w.-]+)[?"][^>]*rel=author', html))
@@ -216,8 +267,7 @@ def rumble_find_live(video_url: str, impersonate: str = "chrome") -> LiveResult 
         return None
     vids = rumble_page_videos(rumble_get(f"https://rumble.com{c.group(1)}/livestreams", impersonate)) or []
     for v in vids:
-        if str(v.get("permalink_id") or "").lower() == slug or f"/{slug}-" in str(v.get("url") or "").lower() \
-                or str(v.get("url") or "").lower().endswith(f"/{slug}.html"):
+        if _is_video(v, slug):
             return _rumble_live_result(v) if v.get("livestream_status") == 2 else None
     return None
 

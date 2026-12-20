@@ -21,7 +21,7 @@ from .avatars import AvatarFetcher, avatar_dir
 from . import hls
 from .config import Config, format_for
 from .exporters import EXPORTERS, ExportSkipped
-from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, parse_channel, platform_of_url, vods_url, rumble_channel_url, rumble_channel_video_urls, rumble_error, rumble_find_live
+from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, parse_channel, platform_of_url, vods_url, rumble_channel_url, rumble_channel_video_urls, rumble_channel_videos, rumble_error, rumble_find_live, rumble_find_video, rumble_stream_hls, rumble_video_meta
 
 log = logging.getLogger("streamvault")
 
@@ -259,6 +259,7 @@ class VodJob:
         self.log = deque(maxlen=40)
         self.proc = None
         self._meta: dict = {}
+        self._meta_override: dict = {}
         self._cancel = False
 
     def _platform(self) -> str:
@@ -334,12 +335,30 @@ class VodJob:
             return
         self.status = "running"
         self.started = time.time()
+        if platform_of_url(self.url) == "rumble" or (self.channel or {}).get("platform") == "rumble":
+            plan = self._rumble_plan()
+            if plan is not None:
+                self._run_rumble(plan)
+                return
         try:
             self.proc = procs.spawn(self.build_args())
         except Exception as e:
             self.status = "failed"
             self.log.append(str(e))
             return
+        code, errors = self._pump()
+        self.ended = time.time()
+        if self._cancel:
+            self.status = "cancelled"
+        elif code == 0 or self.done_count:
+            self.status = "done" if not errors else "done (with errors)"
+            self.percent = 100.0
+        else:
+            already = any("already been recorded in the archive" in l for l in self.log)
+            self.status = "done (already archived)" if already else "failed"
+
+    def _pump(self) -> tuple[int, int]:
+        """Read yt-dlp's output until it exits: progress, metadata, finished files, errors."""
         errors = 0
         for line in self.proc.stdout:
             line = line.rstrip()
@@ -366,23 +385,114 @@ class VodJob:
                 if line.startswith("ERROR"):
                     errors += 1
                 self.log.append(line)
-        code = self.proc.wait()
+        return self.proc.wait(), errors
+
+    # ---------- Rumble ----------
+    # Rumble refuses the video-info API yt-dlp uses (HTTP 403) to many servers. Its channel pages
+    # still list every video's title, date and direct HLS playlist, so Rumble videos are found there
+    # and yt-dlp downloads each playlist, named and archived from that page data.
+    def _rumble_plan(self) -> list[dict] | None:
+        cfg = self.engine.config
+        imp = cfg.impersonate_for("rumble")
+        try:
+            if rumble_channel_url(self.url):
+                limit = (self.limit or cfg.settings.get("vod_limit", 5)) if self.kind == "sync" else None
+                vids = rumble_channel_videos(self.url, limit=limit, impersonate=imp)
+                self.log.append(f"Rumble channel: {len(vids)} video(s) found")
+                return vids
+            v = rumble_find_video(self.url, impersonate=imp)
+        except Exception as e:
+            self.log.append(f"Couldn't read Rumble's page: {rumble_error(e)}; trying yt-dlp directly")
+            return None
+        if not v:
+            self.log.append("Couldn't find this video in its Rumble channel's list; trying yt-dlp directly")
+            return None
+        if v.get("livestream_status") in (1, 2) or v.get("live_placeholder"):
+            self.log.append("This Rumble stream is live or scheduled: add the channel on the dashboard "
+                            "(or use Record a live URL now) to record it")
+            return []
+        return [v]
+
+    def _rumble_done_ids(self) -> set:
+        f = self.engine.config.data_dir / "vod-archive.txt"
+        try:
+            return {l.split()[1] for l in f.read_text(encoding="utf-8").splitlines()
+                    if l.startswith("rumble ") and len(l.split()) > 1}
+        except OSError:
+            return set()
+
+    def _run_rumble(self, videos: list[dict]) -> None:
+        cfg = self.engine.config
+        root = cfg.path_setting("download_dir")
+        done_ids = self._rumble_done_ids()
+        skipped = errors = 0
+        for v in videos:
+            if self._cancel:
+                break
+            meta = rumble_video_meta(v)
+            vid = str(meta["id"] or "").lower()
+            hls = rumble_stream_hls(v)
+            if vid and vid in done_ids:
+                skipped += 1
+                continue
+            if not hls:
+                errors += 1
+                self.log.append(f"No playlist listed for {v.get('url')}")
+                continue
+            chname = (self.channel or {}).get("name") or meta["uploader"] or "unknown"
+            out_dir = root / "rumble" / safe_name(chname.lstrip("@")) / ("Clips" if self.kind == "clip" else "VODs")
+            out_dir.mkdir(parents=True, exist_ok=True)
+            d = meta["upload_date"]
+            date = f"{d[:4]}-{d[4:6]}-{d[6:]}" if d and len(d) == 8 else "unknown-date"
+            name = (f"{date} - {safe_name(meta['title'] or vid, 90)} [{safe_name(vid or 'rumble', 30)}]"
+                    .replace("%", "%%") + ".%(ext)s")
+            args = procs.ytdlp_cmd() + [
+                "--no-simulate", "--ignore-config", "--progress",
+                "--progress-template",
+                "download:[SV-PROG] %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s",
+                "-f", format_for(cfg.settings.get("quality", "best")),
+                "--merge-output-format", "mp4", "-S", "res,ext:mp4:m4a", "--remux-video", "mp4",
+                "--no-overwrites", "--continue", "--extractor-args", "generic:is_live=false",
+                "-P", str(out_dir), "-o", name,
+                "--print", procs.META_PRINT, "--print", procs.FILE_PRINT,
+                *cfg.ytdlp_auth_args("rumble"), hls,
+            ]
+            self.title = meta["title"]
+            self.percent = 0.0
+            self._meta_override = meta
+            before = self.done_count
+            try:
+                self.proc = procs.spawn(args)
+                code, errs = self._pump()
+            except Exception as e:
+                code, errs = 1, 1
+                self.log.append(str(e))
+            self._meta_override = {}
+            if self.done_count > before and vid:
+                with open(cfg.data_dir / "vod-archive.txt", "a", encoding="utf-8") as fh:
+                    fh.write(f"rumble {vid}\n")
+                done_ids.add(vid)
+            elif code != 0 or errs:
+                errors += 1
         self.ended = time.time()
         if self._cancel:
             self.status = "cancelled"
-        elif code == 0 or self.done_count:
+        elif self.done_count:
             self.status = "done" if not errors else "done (with errors)"
             self.percent = 100.0
+        elif skipped and not errors:
+            self.status = "done (already archived)"
+        elif not videos:
+            self.status = "done"
         else:
-            already = any("already been recorded in the archive" in l for l in self.log)
-            self.status = "done (already archived)" if already else "failed"
+            self.status = "failed"
 
     def _archive_file(self, path: Path) -> None:
         if procs.is_temp(path) or not path.exists():
             return
         path = procs.to_mp4(path)                    # uploads are MP4 only
         self.done_count += 1
-        m = self._meta
+        m = {**self._meta, **{k: v for k, v in self._meta_override.items() if v}}
         plat = self.channel["platform"] if self.channel else platform_of_url(m.get("webpage_url") or self.url)
         item = {
             "type": "clip" if self.kind == "clip" else "vod",
