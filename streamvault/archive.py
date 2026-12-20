@@ -24,16 +24,12 @@ class ArchiveStore:
                 backup = path.with_suffix(f".broken-{int(time.time())}.json")
                 path.rename(backup)
                 self.items = []
-        # drop records from exporters that no longer exist (PCMEMES.net; catbox.moe failures -
-        # catbox links that did upload are kept, since they may be the only copy left)
+        # drop records from exporters that no longer exist (PCMEMES.net)
         cleaned = False
         for it in self.items:
             ex = it.get("exports")
             if isinstance(ex, dict) and "pcmemes" in ex:
                 ex.pop("pcmemes")
-                cleaned = True
-            if isinstance(ex, dict) and isinstance(ex.get("catbox"), dict) and not ex["catbox"].get("ok"):
-                ex.pop("catbox")
                 cleaned = True
             fl = it.get("files") or []
             bad = [f for f in fl if _TEMP_RE.search(Path(str(f)).name)]

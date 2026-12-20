@@ -5,6 +5,7 @@ import glob
 import itertools
 import json
 import logging
+import os
 import queue
 import re
 import threading
@@ -64,6 +65,7 @@ class Recording:
         self.files: list[Path] = []
         self.proc = None
         self._stop_requested = False
+        self.for_restart = False        # closed because StreamVault was restarting (code update)
         self.from_start = False
         self.method = "yt-dlp"
 
@@ -101,6 +103,12 @@ class Recording:
     def _start_ytdlp(self) -> None:
         s = self.engine.config.settings
         from_start = bool(s.get("youtube_live_from_start")) and self.channel["platform"] == "youtube"
+        resumed = getattr(self.engine, "resuming", lambda *a: False)(self.channel["key"], self.live.video_id)
+        if resumed:
+            # same stream as before a restart: the earlier part is saved, so carry on from now
+            # instead of recording the whole stream from its start again
+            from_start = False
+            self.log.append("Resumed after a StreamVault restart: recording from now (earlier part already saved)")
         target, extra = self.live.url, []
         name = f"{self.stamp} - %(title).90B [%(id)s].%(ext)s"
         if self.channel["platform"] == "rumble" and self.live.stream_url:
@@ -196,13 +204,14 @@ class Recording:
             "started_at": self.started, "ended_at": self.ended,
             "duration": dur or (self.ended - self.started),
             "description": (m.get("description") or "")[:4000],
-            "stopped_by_user": self._stop_requested,
+            "stopped_by_user": self._stop_requested and not self.for_restart,
             "exit_code": code,
             "files": [str(f) for f in files],
             "from_start": bool(getattr(self, "from_start", False)),
             "stream_start": m.get("release_timestamp") or m.get("timestamp"),
             "owner": self.channel.get("owner"),
-            "tags": [], "note": "",
+            "tags": [], "note": ("Part saved when StreamVault restarted for an update; the recording carried on "
+                                 "in a new part." if self.for_restart else ""),
         }
         self.engine.archive_and_export(item)
 
@@ -546,13 +555,18 @@ class Engine:
         self.events = deque(maxlen=100)
         self.finished_recordings: deque = deque(maxlen=30)
         self.avatars = AvatarFetcher(self)
+        self._exports_inflight = 0
+        self._resume = self._load_resume()                   # streams cut off by the last restart
 
     # ---------- lifecycle ----------
     def start(self) -> None:
         for _ in range(max(1, int(self.config.settings.get("vod_workers", 2)))):
             threading.Thread(target=self._job_worker, daemon=True, name="vod-worker").start()
         threading.Thread(target=self._monitor_loop, daemon=True, name="monitor").start()
-        threading.Thread(target=self.recover_interrupted, daemon=True, name="recover").start()
+        threading.Thread(target=self._recover_loop, daemon=True, name="recover").start()
+        threading.Thread(target=lambda: (self._stop.wait(15), self.resume_pending_exports()), daemon=True,
+                         name="resume-exports").start()
+        threading.Thread(target=self._status_loop, daemon=True, name="status").start()
         threading.Thread(target=self._cleanup_loop, daemon=True, name="cleanup").start()
         threading.Thread(target=lambda: (self._stop.wait(20), self._fill_avatars()), daemon=True,
                          name="archive-avatars").start()
@@ -561,16 +575,103 @@ class Engine:
                    " - WARNING: ffmpeg not found; live recording needs ffmpeg"))
 
     def shutdown(self) -> None:
+        """Stop for a restart / code update without losing anything:
+        - every active recording is closed cleanly, converted to MP4 and archived (as a part);
+        - those streams are remembered, so after the restart they're recorded again right away
+          (from now, not from the stream's start);
+        - uploads that don't finish are marked pending and run again after the restart."""
         self._stop.set()
-        for rec in list(self.recordings.values()):
+        recs = list(self.recordings.values())
+        self._save_resume(recs)
+        if recs:
+            self.event(f"⏸ StreamVault is restarting: saving {len(recs)} recording(s); they carry on "
+                       "automatically right after", "recording")
+        for rec in recs:
+            rec.for_restart = True
             rec.stop()
         for job in self.jobs:
             if job.status in ("queued", "running"):
                 job.cancel()
-        deadline = time.time() + 35
-        while time.time() < deadline and any(r.status in ("recording", "stopping", "finishing")
-                                              for r in self.recordings.values()):
+        # wait for recordings to be closed, converted to MP4 and archived (docker allows 180 s)
+        deadline = time.time() + float(os.environ.get("SV_STOP_WAIT") or 150)
+        while time.time() < deadline and self.recordings:
             time.sleep(0.5)
+        self.write_status()
+
+    # ---------- surviving restarts ----------
+    def _resume_path(self) -> Path:
+        return self.config.data_dir / "resume.json"
+
+    def _load_resume(self) -> dict:
+        p = self._resume_path()
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        p.unlink(missing_ok=True)
+        return {k: v for k, v in data.items() if time.time() - float(v.get("at") or 0) < 6 * 3600}
+
+    def _save_resume(self, recs: list) -> None:
+        data = {r.channel["key"]: {"video_id": r.live.video_id or (r.meta or {}).get("id"), "at": time.time()}
+                for r in recs if not r.channel["key"].startswith("oneoff:")}
+        if data:
+            try:
+                self._resume_path().write_text(json.dumps(data), encoding="utf-8")
+            except OSError as e:
+                log.warning("couldn't save resume info: %s", e)
+
+    def resuming(self, key: str, video_id: str | None) -> bool:
+        """True (once) if this channel's stream was being recorded when StreamVault last restarted."""
+        r = self._resume.get(key)
+        if not r or (video_id and r.get("video_id") and r["video_id"] != video_id):
+            return False
+        self._resume.pop(key, None)
+        return True
+
+    def resume_pending_exports(self) -> None:
+        """Uploads cut off by a restart run again."""
+        n = 0
+        for it in self.archive.snapshot():
+            if it.get("export_pending") and any(Path(f).exists() for f in it.get("files") or []):
+                self._submit_export(it["archive_id"], None)
+                n += 1
+        if n:
+            self.event(f"⟳ Resuming {n} upload(s) that were interrupted by the last restart", "archive")
+
+    def busy_counts(self) -> dict:
+        rec = len(self.recordings)
+        dl = sum(1 for j in self.jobs if j.status in ("queued", "running"))
+        return {"recording": rec, "downloads": dl, "uploads": self._exports_inflight,
+                "busy": rec + dl + self._exports_inflight}
+
+    def write_status(self) -> None:
+        """data/status.json: what's running right now. update.sh reads it to switch to new code
+        only when nothing is recording, downloading or uploading."""
+        st = {**self.busy_counts(), "updated": time.time(),
+              "streams": [r.channel.get("name") for r in self.recordings.values()]}
+        p = self.config.data_dir / "status.json"
+        try:
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(st), encoding="utf-8")
+            os.replace(tmp, p)
+        except OSError:
+            pass
+
+    def _status_loop(self) -> None:
+        while not self._stop.is_set():
+            self.write_status()
+            self._stop.wait(5)
+
+    def _recover_loop(self) -> None:
+        """Rescue cut-off recordings at start, and again a few minutes later for files that were
+        still being written right before the restart."""
+        for wait in (0, 180, 600):
+            if self._stop.wait(wait):
+                return
+            try:
+                self.recover_interrupted()
+            except Exception as e:      # noqa: BLE001
+                log.warning("recovery failed: %s", e)
 
     def recover_interrupted(self) -> None:
         """After a crash / server restart, live recordings that were cut off are still raw
@@ -587,7 +688,7 @@ class Engine:
                         or ".chat." in p.name or ".chat-raw" in p.name
                         or str(p) in known or p.stat().st_size == 0
                         or any(p.name.startswith(s) for s in active)
-                        or time.time() - p.stat().st_mtime < 120):
+                        or time.time() - p.stat().st_mtime < 60):
                     continue
                 # only raw (unfinished) recordings; finished MP4s that aren't in the archive were
                 # removed from it on purpose
@@ -1071,11 +1172,31 @@ class Engine:
         item = self.archive.add(item)
         threading.Thread(target=self._fill_avatars, args=(item["archive_id"],), daemon=True,
                          name="item-avatar").start()
-        self._export_pool.submit(self._export, item["archive_id"], None)
+        self._submit_export(item["archive_id"], None)
         return item
 
     def export_again(self, archive_id: str, only: str | None = None) -> None:
-        self._export_pool.submit(self._export, archive_id, only)
+        self._submit_export(archive_id, only)
+
+    def _submit_export(self, archive_id: str, only: str | None) -> None:
+        if only is None:
+            self.archive.update(archive_id, export_pending=True)   # survives a restart until done
+        with self._lock:
+            self._exports_inflight += 1
+
+        def run():
+            try:
+                self._export(archive_id, only)
+                if only is None:            # finished (a killed upload never gets here)
+                    self.archive.update(archive_id, export_pending=False)
+            finally:
+                with self._lock:
+                    self._exports_inflight -= 1
+        try:
+            self._export_pool.submit(run)
+        except RuntimeError:            # shutting down: stays pending, runs after the restart
+            with self._lock:
+                self._exports_inflight -= 1
 
     def _export(self, archive_id: str, only: str | None) -> None:
         item = self.archive.get(archive_id)

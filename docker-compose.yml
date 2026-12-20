@@ -4,7 +4,8 @@ services:
     container_name: streamvault
     restart: unless-stopped
     stop_signal: SIGINT        # lets active recordings close their files cleanly
-    stop_grace_period: 60s
+    stop_grace_period: 180s    # time to finish saving active recordings as MP4 before a restart
+                               # (use ./update.sh to update: it waits until nothing is recording)
     ports:
       - "127.0.0.1:8686:8686"   # only nginx on this server can reach it (people go through the website).
                                 # Need http://SERVER-IP:8686 directly? change to "8686:8686" (less safe).

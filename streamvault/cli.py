@@ -223,9 +223,10 @@ def _run(cfg: Config, args) -> int:
         while not stop.is_set():
             stop.wait(1)
     finally:
-        print("\nStopping… finishing up active recordings")
+        print("\nStopping… saving active recordings (they carry on right after a restart)")
         eng.shutdown()
-        eng._export_pool.shutdown(wait=True)
+        # don't hold the restart for uploads: unfinished ones are marked pending and run again on start
+        eng._export_pool.shutdown(wait=False, cancel_futures=True)
     return 0
 
 

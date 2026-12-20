@@ -108,6 +108,29 @@ Everything (streamers, the Archive list, recordings, accounts, the Activity log)
 copies `config.yaml`, `data/archive.json`, `data/vod-archive.txt` and `data/streamvault.db` (accounts
 and Activity) into `storage/data/backups/<date-time>/`, keeping the newest 20.
 
+### Updating without breaking recordings
+
+Update with the script instead of `docker compose up -d --build`:
+
+```bash
+./update.sh                # pull + build while it keeps recording, switch over once nothing is
+                           # recording, downloading or uploading (the switch takes seconds)
+./update.sh --max-wait=60  # switch after 60 minutes even if a stream is still live
+./update.sh --now          # switch right away
+```
+
+Switching while a stream is being recorded is safe too (also for a plain restart or reboot):
+
+* the recording is closed cleanly, converted to MP4 and archived as a part (Docker gives it up to 3 minutes);
+* as soon as the new version starts, the stream is recorded again in a new part, so only the few
+  seconds of the switch are missed. YouTube carries on from that moment instead of recording the
+  whole stream from its start again;
+* uploads that hadn't finished run again after the switch;
+* a recording that was cut off hard (crash, power loss) is still rescued as an MP4 on the next start.
+
+StreamVault keeps `storage/data/status.json` up to date with what's recording/downloading/uploading;
+that's what `update.sh` waits on.
+
 ## 3. Using the web app
 
 | Tab | What it does |

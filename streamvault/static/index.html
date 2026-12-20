@@ -150,6 +150,22 @@ table.tbl{width:100%;border-collapse:collapse}
 .sname{display:flex;align-items:center;gap:12px;min-width:0}.sname>div{min-width:0}
 .sname a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sname a{text-decoration:none;font-weight:500}.sname a:hover{text-decoration:underline}
+/* streamer table: names stay readable and Actions stays on screen at any width */
+.tbl td.nmc{min-width:215px}.tbl td.nmc .sname{min-width:0}
+.tbl th:last-child,.tbl td:last-child{position:sticky;right:0;background:var(--bg);z-index:1}
+.tblwrap.scrolls .tbl th:last-child,.tblwrap.scrolls .tbl td:last-child{box-shadow:-10px 0 10px -10px rgba(0,0,0,.9),-1px 0 0 var(--line)}
+.tbl tbody tr:hover td:last-child{background:#0c0c0e}
+.pk b{font-weight:inherit}
+@media(max-width:1500px){.tbl th,.tbl td{padding-left:7px;padding-right:7px}.tbl th{font-size:13.5px}.pk b{display:none}
+ .tbl .badge{font-size:13px;padding:2px 9px}
+ .ownr .owner{max-width:84px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}}
+@media(max-width:1400px){.ownr .owner{display:none}}
+/* dark scrollbars (the browser default is a bright white bar) */
+*{scrollbar-color:var(--line2) transparent}
+.tblwrap{scrollbar-width:thin}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:10px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:#4a4a52}::-webkit-scrollbar-corner{background:transparent}
 .ldot{width:11px;height:11px;border-radius:50%;flex:0 0 11px;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
 .badge{display:inline-block;border-radius:99px;padding:2px 11px;font-size:14px;font-weight:500}
 .b-rec{background:var(--greenbg);color:var(--greentx)}.b-mon{background:var(--bluebg);color:var(--bluetx)}
@@ -394,7 +410,7 @@ function avatar(name,p,small,ch){const n=String(name||'?').replace(/^@/,'');cons
 
 function userPic(name){const k=String(name||'').toLowerCase();if(S&&S.me&&S.me.name.toLowerCase()===k&&S.me.avatar)return S.me;return (S&&S.people&&S.people[k])||null}
 function userAv(name,small){return avatar(name,'',small,userPic(name))}
-const ownerTag=n=>n?`<span class="ownr">${userAv(n,1)}<span class="owner">${esc(n)}</span></span>`:'<span class="owner">—</span>';
+const ownerTag=n=>n?`<span class="ownr" title="${esc(n)}">${userAv(n,1)}<span class="owner">${esc(n)}</span></span>`:'<span class="owner">—</span>';
 
 /* ---------- in-page confirm dialog (replaces the browser's popup) ---------- */
 let dlgDone=null;
@@ -457,7 +473,7 @@ const DOTS='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" 
 function cell(k,c,s){const key=esc(c.key);
  switch(k){
   case'name':return`<td class="fade nmc"><div class="sname"><span class="ldot" style="background:${s.dot}"></span>${avatar(c.name,c.platform,1,c)}<div><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(String(c.name).replace(/^@/,''))}</a>${c.recording&&c.recording.title?`<div class="sub" title="${esc(c.recording.title)}">${esc(c.recording.title)}</div>`:(c.state||{}).live_title&&s.k!=='monitoring'&&s.k!=='paused'?`<div class="sub">${esc(c.state.live_title)}</div>`:''}</div></div></td>`;
-  case'platform':return`<td class="fade">${LOGO[c.platform]?`<span class="pk"><i class="${c.platform}"></i>${esc(pname(c.platform))}</span>`:esc(pname(c.platform))}</td>`;
+  case'platform':return`<td class="fade" title="${esc(pname(c.platform))}">${LOGO[c.platform]?`<span class="pk"><i class="${c.platform}"></i><b>${esc(pname(c.platform))}</b></span>`:esc(pname(c.platform))}</td>`;
   case'status':{const m=(c.state||{}).message;return`<td><span class="badge ${s.b}" ${s.k==='error'&&m?`title="${esc(m)}"`:''}>${s.l}</span></td>`}
   case'last_live':return`<td class="fade">${short(lastLive(c))}</td>`;
   case'owner':return`<td class="fade">${ownerTag(c.owner)}</td>`;
@@ -473,7 +489,10 @@ function renderTable(){if(!S)return;const q=$('#q').value.trim().toLowerCase().r
  const f=SORTV[sortBy.k]||SORTV.added;
  rows.sort((a,b)=>{const x=f(a),y=f(b);return(x<y?-1:x>y?1:0)*sortBy.d||String(a.name).localeCompare(b.name)});
  $('#tbody').innerHTML=rows.length?rows.map(c=>{const s=status(c);return`<tr class="${c.auto_record?'':'paused'}">${vis.map(col=>cell(col.k,c,s)).join('')}</tr>`}).join('')
-  :`<tr><td class="emptyrow" colspan="${vis.length}">${S.channels.length?'No streamers match.':'No streamers yet. Press + to add some.'}</td></tr>`}
+  :`<tr><td class="emptyrow" colspan="${vis.length}">${S.channels.length?'No streamers match.':'No streamers yet. Press + to add some.'}</td></tr>`;
+ markScroll()}
+function markScroll(){const w=$('.tblwrap');if(w)w.classList.toggle('scrolls',w.scrollWidth>w.clientWidth+1)}
+addEventListener('resize',markScroll);
 $('#tbody').onchange=e=>{const t=e.target.closest('[data-tog]');if(!t)return;api('PATCH','/api/channels/'+enc(t.dataset.key),{[t.dataset.tog]:t.checked}).then(refresh).catch(()=>{t.checked=!t.checked})};
 $('#tbody').onclick=e=>{const d=e.target.closest('[data-del]');if(d){const c=chan(d.dataset.del),nm=c?c.name:d.dataset.del;sure(`Remove ${nm}?`,'They’ll be taken off your list. Recordings already saved stay in the Archive.'+(c&&c.recording?'\nTheir current recording will be stopped and saved.':''),'Remove').then(ok=>ok&&api('DELETE','/api/channels/'+enc(d.dataset.del)).then(refresh));return}
  const m=e.target.closest('[data-more]');if(m)openRowMenu(m,m.dataset.more)};
