@@ -21,7 +21,7 @@ from .avatars import AvatarFetcher, avatar_dir
 from . import hls
 from .config import Config, format_for
 from .exporters import EXPORTERS, ExportSkipped
-from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, parse_channel, platform_of_url, vods_url, rumble_channel_url, rumble_channel_video_urls, rumble_error
+from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, parse_channel, platform_of_url, vods_url, rumble_channel_url, rumble_channel_video_urls, rumble_error, rumble_find_live
 
 log = logging.getLogger("streamvault")
 
@@ -101,19 +101,30 @@ class Recording:
     def _start_ytdlp(self) -> None:
         s = self.engine.config.settings
         from_start = bool(s.get("youtube_live_from_start")) and self.channel["platform"] == "youtube"
+        target, extra = self.live.url, []
+        name = f"{self.stamp} - %(title).90B [%(id)s].%(ext)s"
+        if self.channel["platform"] == "rumble" and self.live.stream_url:
+            # Rumble refuses its video-info API to many servers (HTTP 403), so record the stream's
+            # direct HLS playlist from the channel page instead - still with yt-dlp.
+            target = self.live.stream_url
+            extra = ["--extractor-args", "generic:is_live=true"]
+            title = safe_name(self.live.title or f"{self.channel['name']} live", 90).replace("%", "%%")
+            vid = safe_name(self.live.video_id or "rumble", 30).replace("%", "%%")
+            name = f"{self.stamp} - {title} [{vid}].%(ext)s"
+            self.method = "yt-dlp (Rumble HLS)"
         args = procs.ytdlp_cmd() + [
             "--no-part", "--hls-use-mpegts", "--no-simulate", "--ignore-config",
             "-f", live_format(s.get("quality", "best"), from_start),
             "--merge-output-format", "mp4",
             "-P", str(self.out_dir),
-            "-o", f"{self.stamp} - %(title).90B [%(id)s].%(ext)s",
+            "-o", name, *extra,
             "--print", procs.META_PRINT, "--print", procs.FILE_PRINT,
             *self.engine.config.ytdlp_auth_args(self.channel["platform"]),
         ]
         if from_start:
             args.append("--live-from-start")
         self.from_start = from_start
-        args.append(self.live.url)
+        args.append(target)
         self.proc = procs.spawn(args)
         self.status = "recording"
         threading.Thread(target=self._pump, name=f"rec-{self.channel['key']}", daemon=True).start()
@@ -171,6 +182,8 @@ class Recording:
             if d:
                 dur = (dur or 0) + d
         m = self.meta
+        if self.live.stream_url:        # recorded from a bare HLS playlist: yt-dlp knows no title/page
+            m = {**m, "title": self.live.title, "id": self.live.video_id, "webpage_url": self.live.url}
         item = {
             "type": "live",
             "platform": self.channel["platform"],
@@ -789,6 +802,12 @@ class Engine:
     def record_url(self, url: str, owner: str | None = None) -> Recording:
         """Record any live URL right now (one-off, not tied to a saved channel)."""
         plat = platform_of_url(url)
+        live = LiveResult("live", url=url)
+        if plat == "rumble":
+            try:
+                live = rumble_find_live(url, self.config.impersonate_for("rumble")) or live
+            except Exception as e:
+                log.info("Rumble stream lookup for %s: %s", url, e)
         fake = {"key": f"oneoff:{uuid.uuid4().hex[:6]}", "platform": plat if plat != "other" else "other",
                 "name": "one-off", "url": url}
         try:
@@ -796,7 +815,9 @@ class Engine:
         except ValueError:
             pass
         fake["owner"] = owner
-        return self.start_recording(fake, LiveResult("live", url=url))
+        if plat == "rumble":
+            fake["platform"] = "rumble"
+        return self.start_recording(fake, live)
 
     def stop_recording(self, key: str) -> bool:
         rec = self.recordings.get(key)

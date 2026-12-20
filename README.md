@@ -207,8 +207,9 @@ back. If a photo can't be loaded, the coloured initials are shown instead.
 `https://rumble.com/user/name` or `rumble:name`. Rumble has no "/live" address for a channel, and
 yt-dlp can no longer read Rumble's channel pages, so each check reads the channel's **Live** tab
 (`rumble.com/c/name/livestreams`) directly: the page carries a list of its streams with each one's
-status (on air, scheduled or ended). When one is on air, it's recorded **with yt-dlp** (Direct HLS isn't used for Rumble)
-into `rumble/<name>/Live/`, converted to MP4, archived and exported like any other live recording.
+status (on air, scheduled or ended) and its HLS playlist. When one is on air, yt-dlp records that
+playlist directly (Rumble refuses its video-info API to many servers with HTTP 403, so the video page
+isn't used); Direct HLS isn't used for Rumble. The recording goes into `rumble/<name>/Live/`, converted to MP4, archived and exported like any other live recording.
 A Rumble stream that's live right now can also be recorded once with *Record a live URL now*
 (paste its `https://rumble.com/v…html` link).
 

@@ -188,6 +188,40 @@ def rumble_channel_video_urls(url: str, limit: int | None = None, impersonate: s
     return urls
 
 
+def rumble_stream_hls(video: dict) -> str | None:
+    """The direct HLS playlist Rumble lists for a video in its channel-page data."""
+    for f in video.get("videos") or []:
+        if isinstance(f, dict) and f.get("type") == "hls" and str(f.get("url") or "").startswith("http"):
+            return f["url"]
+    eid = video.get("eid")
+    return f"https://rumble.com/live-hls-dvr/{eid}/playlist.m3u8" if eid and video.get("livestream_status") == 2 else None
+
+
+def _rumble_live_result(v: dict) -> LiveResult:
+    return LiveResult("live", url=v.get("url"), title=v.get("title"),
+                      video_id=v.get("permalink_id") or v.get("eid"), stream_url=rumble_stream_hls(v))
+
+
+def rumble_find_live(video_url: str, impersonate: str = "chrome") -> LiveResult | None:
+    """For a Rumble video link that is live right now: find it in its channel's stream list, so it
+    can be recorded from its direct HLS playlist. None if it can't be found there."""
+    m = re.search(r"rumble\.com/(v[0-9a-z]+)", str(video_url), re.I)
+    if not m:
+        return None
+    slug = m.group(1).lower()
+    html = rumble_get(video_url, impersonate)
+    c = (re.search(r'class="media-by--a"[^>]*href="(?:https://rumble\.com)?(/(?:c|user)/[\w.-]+)', html)
+         or re.search(r'href="(?:https://rumble\.com)?(/(?:c|user)/[\w.-]+)[?"][^>]*rel=author', html))
+    if not c:
+        return None
+    vids = rumble_page_videos(rumble_get(f"https://rumble.com{c.group(1)}/livestreams", impersonate)) or []
+    for v in vids:
+        if str(v.get("permalink_id") or "").lower() == slug or f"/{slug}-" in str(v.get("url") or "").lower() \
+                or str(v.get("url") or "").lower().endswith(f"/{slug}.html"):
+            return _rumble_live_result(v) if v.get("livestream_status") == 2 else None
+    return None
+
+
 def rumble_error(e: Exception) -> str:
     msg = str(e)
     if "403" in msg:
@@ -261,6 +295,7 @@ class LiveResult:
     title: str | None = None
     video_id: str | None = None
     message: str | None = None
+    stream_url: str | None = None   # Rumble: the stream's direct HLS playlist (recorded instead of url)
 
 
 class _QuietLogger:
@@ -340,8 +375,7 @@ class LiveChecker:
         for v in videos:
             st = v.get("livestream_status")
             if st == 2 or (v.get("live") is True and not v.get("duration") and st != 0):
-                return LiveResult("live", url=v.get("url"), title=v.get("title"),
-                                  video_id=v.get("permalink_id") or v.get("eid"))
+                return _rumble_live_result(v)
             if (st == 1 or v.get("live_placeholder")) and upcoming is None:
                 upcoming = LiveResult("upcoming", url=v.get("url"), title=v.get("title"))
         return upcoming or LiveResult("offline")
