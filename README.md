@@ -1,6 +1,6 @@
 # StreamVault
 
-StreamVault is a web app that **monitors YouTube, Kick and Twitch channels and records them automatically the moment they go live**. It also **downloads VODs and clips** (from those three, **Rumble**, and 1,000+ other sites yt-dlp supports; Rumble is download-only, with no live recording) and keeps everything in a **searchable archive**. Every file is saved as **MP4**, and each one has a **⬇ Download MP4** button that saves it to whatever PC you're browsing from. Items can also be **exported** to other sites: they go to qu.ax and pomf2.lain.la automatically.
+StreamVault is a web app that **monitors YouTube, Kick, Twitch, TikTok and Rumble channels and records them automatically the moment they go live**. It also **downloads VODs and clips** (from those, and 1,000+ other sites yt-dlp supports) and keeps everything in a **searchable archive**. Every file is saved as **MP4**, and each one has a **⬇ Download MP4** button that saves it to whatever PC you're browsing from. Items can also be **exported** to other sites: they go to qu.ax and pomf2.lain.la automatically.
 
 You run it on a server or any always-on PC and sign in from any browser. Everyone gets their own account, and only sees and controls their own streamers and recordings.
 
@@ -125,6 +125,7 @@ Downloads support resuming, so a big VOD that gets interrupted picks up where it
 ```
 https://www.youtube.com/@name   @name   youtube:@name   https://www.youtube.com/channel/UC…
 https://kick.com/name           kick:name
+https://rumble.com/c/name       rumble:name     https://rumble.com/user/name
 ```
 
 ## 4. How the live monitor works
@@ -156,7 +157,8 @@ downloads/
   youtube/<channel>/Live/2026-12-13_162000 - <title> [<id>].mp4
   youtube/<channel>/VODs/2026-12-10 - <title> [<id>].mp4
   kick/<channel>/…
-  rumble/<channel>/VODs/…                 ← Rumble videos from the Downloads page
+  rumble/<channel>/Live/…                 ← Rumble live recordings
+  rumble/<channel>/VODs/…                 ← Rumble videos (Downloads page / VOD sync)
   other/<uploader>/Clips/…                ← clips from other sites
   imported/<channel>/…                    ← files uploaded in the Archive tab
 data/
@@ -194,18 +196,28 @@ The dashboard has no clip controls.
 
 ### Profile photos
 
-Each streamer's real profile photo is fetched from YouTube, Kick or Twitch when you add them and refreshed
+Each streamer's real profile photo is fetched from YouTube, Kick, Twitch, TikTok or Rumble when you add them and refreshed
 weekly (saved in `data/avatars/`). To use your own picture, open the streamer's **⋯** menu →
 *Upload profile photo…* (JPG, PNG, WebP or GIF up to 5 MB). *Use their real photo again* switches
 back. If a photo can't be loaded, the coloured initials are shown instead.
 
-### Rumble videos
+### Rumble (live + videos)
 
-Paste Rumble video links (`https://rumble.com/v…html`) or a whole channel (`https://rumble.com/c/name`)
-on the **Downloads** page. They're saved as MP4 under `rumble/<channel>/VODs/`, archived and uploaded
-like any other VOD. StreamVault always acts like Chrome on Rumble (it refuses plain download
-requests), which needs `curl-cffi` (installed by `start.bat`/`start.sh`/Docker). Rumble channels
-can't be added to the live monitor, and a Rumble stream that is live right now is skipped.
+**Live:** add a Rumble streamer on the dashboard as `https://rumble.com/c/name`,
+`https://rumble.com/user/name` or `rumble:name`. Rumble has no "/live" address for a channel, so
+each check lists the channel's 4 newest videos with yt-dlp and asks yt-dlp whether any of them is on
+air (or scheduled). When one is, it's recorded **with yt-dlp** (Direct HLS isn't used for Rumble)
+into `rumble/<name>/Live/`, converted to MP4, archived and exported like any other live recording.
+A Rumble stream that's live right now can also be recorded once with *Record a live URL now*
+(paste its `https://rumble.com/v…html` link).
+
+**Videos:** paste Rumble video links (`https://rumble.com/v…html`) or a whole channel
+(`https://rumble.com/c/name`) on the **Downloads** page, or turn on VOD sync for a Rumble streamer.
+They're saved as MP4 under `rumble/<channel>/VODs/`. The Downloads page skips a stream that's live
+right now (use the live monitor for that).
+
+StreamVault always acts like Chrome on Rumble (it refuses plain requests with HTTP 403), which
+needs `curl-cffi` (installed by `start.bat`/`start.sh`/Docker).
 
 ## 6. Exports to other sites
 

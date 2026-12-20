@@ -134,7 +134,7 @@ class Config:
             self.auth.update(data.get("auth") or {})
             had_pw = bool(self.auth.pop("password_hash", None))   # login removed: forget the old password
             (self.data_dir / "initial-password.txt").unlink(missing_ok=True)
-            # v3: Rumble removed - drop Rumble channels and Rumble from the impersonate list
+            # Rumble is always impersonated (see impersonate_for), so it never needs to be in this list
             sites = [x for x in str(self.settings.get("impersonate_sites") or "").replace(",", " ").split()
                      if x.lower() != "rumble"]
             dropped_site = len(sites) != len(str(self.settings.get("impersonate_sites") or "").replace(",", " ").split())
@@ -145,9 +145,6 @@ class Config:
                 ch.pop("auto_clips", None)      # Kick clips are Downloads-page only now
                 if ch.pop("auto_chat", None) is not None:   # chat saving was removed
                     dropped_site = True
-                if ch.get("platform") == "rumble":
-                    dropped += 1
-                    continue
                 merged = {**DEFAULT_CHANNEL, **ch}
                 self.channels.append(merged)
             if any(k in (data.get("settings") or {}) for k in ("record_live_chat", "vod_chat", "youtube_chat_backfill")):
@@ -256,7 +253,7 @@ class Config:
         return ""
 
     def impersonate_map(self) -> dict:
-        return {p: self.impersonate_for(p) for p in ("youtube", "kick", "other") if self.impersonate_for(p)}
+        return {p: self.impersonate_for(p) for p in ("youtube", "kick", "rumble", "other") if self.impersonate_for(p)}
 
     def ytdlp_auth_args(self, platform: str | None = None) -> list[str]:
         args = []

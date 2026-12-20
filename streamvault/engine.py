@@ -21,7 +21,7 @@ from .avatars import AvatarFetcher, avatar_dir
 from . import hls
 from .config import Config, format_for
 from .exporters import EXPORTERS, ExportSkipped
-from .platforms import RUMBLE_MSG, LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, is_rumble, parse_channel, platform_of_url, vods_url
+from .platforms import LiveChecker, is_yt_bot_block, LiveResult, kick_clip_slug, parse_channel, platform_of_url, vods_url
 
 log = logging.getLogger("streamvault")
 
@@ -289,7 +289,8 @@ class VodJob:
             *cfg.ytdlp_auth_args(self.channel["platform"] if self.channel else platform_of_url(self.url)),
         ]
         if platform_of_url(self.url) == "rumble" and self.kind != "sync":
-            # Rumble: downloads are for finished videos only, never a stream that's live right now
+            # Rumble downloads are for finished videos: a stream that's live right now is recorded
+            # by the live monitor (add the channel) or "Record a live URL now" instead
             args += ["--match-filter", "live_status!=is_live & live_status!=is_upcoming"]
         if self.kind == "sync":
             n = self.limit or cfg.settings.get("vod_limit", 5)
@@ -771,8 +772,6 @@ class Engine:
 
     def record_url(self, url: str, owner: str | None = None) -> Recording:
         """Record any live URL right now (one-off, not tied to a saved channel)."""
-        if is_rumble(url):
-            raise ValueError(RUMBLE_MSG)
         plat = platform_of_url(url)
         fake = {"key": f"oneoff:{uuid.uuid4().hex[:6]}", "platform": plat if plat != "other" else "other",
                 "name": "one-off", "url": url}
@@ -885,7 +884,7 @@ class Engine:
         if ch:
             return ch
         plat, name = it.get("platform"), str(it.get("channel") or "").strip()
-        if plat not in ("kick", "twitch", "tiktok", "youtube") or not name:
+        if plat not in ("kick", "twitch", "tiktok", "youtube", "rumble") or not name:
             return None
         if plat == "youtube" and not name.startswith("@"):
             return None                       # a display name, not a handle: can't look it up

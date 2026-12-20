@@ -7,7 +7,10 @@ from dataclasses import dataclass
 import yt_dlp
 from yt_dlp.utils import DownloadError
 
-PLATFORMS = ("youtube", "kick", "twitch", "tiktok")
+PLATFORMS = ("youtube", "kick", "twitch", "tiktok", "rumble")
+
+# How many of a Rumble channel's newest videos to look at for a live (or scheduled) stream
+RUMBLE_SCAN = 4
 
 
 def parse_channel(text: str) -> dict:
@@ -19,12 +22,14 @@ def parse_channel(text: str) -> dict:
         https://kick.com/somename              kick:somename
         https://www.twitch.tv/somename         twitch:somename
         https://www.tiktok.com/@somename       tiktok:somename
+        https://rumble.com/c/somename          rumble:somename
+        https://rumble.com/user/somename
     """
     t = text.strip().rstrip("/")
     if not t:
         raise ValueError("Empty channel")
     if is_rumble(t):
-        raise ValueError(RUMBLE_MSG)
+        return _rumble_from_text(t)
 
     # shorthand  platform:name
     m = re.match(r"^(youtube|yt|kick|twitch|ttv|tiktok|tt):(.+)$", t, re.I)
@@ -63,7 +68,8 @@ def parse_channel(text: str) -> dict:
 
     raise ValueError(
         "Couldn't recognise that channel. Use a channel URL, e.g. https://www.youtube.com/@name "
-        ", https://kick.com/name, https://www.twitch.tv/name or https://www.tiktok.com/@name"
+        ", https://kick.com/name, https://www.twitch.tv/name, https://www.tiktok.com/@name "
+        "or https://rumble.com/c/name"
     )
 
 
@@ -88,8 +94,29 @@ def _tiktok(name: str) -> dict:
             "url": f"https://www.tiktok.com/@{name}"}
 
 
-RUMBLE_MSG = ("Rumble live recording isn't supported in StreamVault. "
-              "To save Rumble videos, paste them on the Downloads page.")
+RUMBLE_CHANNEL_MSG = ("That's a Rumble video link, not a channel. Add the channel instead "
+                      "(https://rumble.com/c/name or https://rumble.com/user/name), or use "
+                      "\"Record a live URL now\" for a stream that's live right now.")
+
+
+def _rumble(name: str, kind: str = "c") -> dict:
+    name = name.strip().strip("/")
+    if not re.match(r"^[\w.-]{1,80}$", name):
+        raise ValueError("That isn't a Rumble channel name")
+    kind = "user" if kind.lower() == "user" else "c"
+    return {"key": f"rumble:{name.lower()}", "platform": "rumble", "name": name,
+            "url": f"https://rumble.com/{kind}/{name}"}
+
+
+def _rumble_from_text(t: str) -> dict:
+    """rumble:name, https://rumble.com/c/name or https://rumble.com/user/name -> channel dict."""
+    m = re.match(r"^rumble:(?:(c|user)/)?(.+)$", t, re.I)
+    if m:
+        return _rumble(m.group(2), m.group(1) or "c")
+    m = re.match(r"^(?:https?://)?(?:www\.|m\.)?rumble\.com/(c|user)/([\w.-]+)", t, re.I)
+    if m:
+        return _rumble(m.group(2), m.group(1))
+    raise ValueError(RUMBLE_CHANNEL_MSG)
 
 
 def is_rumble(text: str) -> bool:
@@ -134,7 +161,7 @@ def platform_of_url(url: str) -> str:
     if "tiktok.com" in u:
         return "tiktok"
     if is_rumble(u):
-        return "rumble"     # VOD downloads only - live recording of Rumble is not supported
+        return "rumble"
     return "other"
 
 
@@ -184,6 +211,8 @@ class LiveChecker:
                 return self._check_simple(channel["url"], "twitch")
             if channel["platform"] == "tiktok":
                 return self._check_simple(f"{channel['url']}/live", "tiktok")
+            if channel["platform"] == "rumble":
+                return self._check_rumble(channel)
             return LiveResult("error", message="unknown platform")
         except Exception as e:  # never let one channel crash the monitor
             return self._classify_error(e)
@@ -204,6 +233,35 @@ class LiveChecker:
                               title=info.get("title"), video_id=info.get("id"))
         if status == "is_upcoming":
             return LiveResult("upcoming", title=info.get("title"), url=info.get("webpage_url"))
+        return LiveResult("offline")
+
+    def _check_rumble(self, channel: dict) -> LiveResult:
+        """Rumble has no /live address for a channel: list the channel's newest videos with yt-dlp
+        and ask yt-dlp about each one. A stream that's on air reports live_status == is_live."""
+        try:
+            with self._ydl("rumble", extract_flat="in_playlist", playlistend=RUMBLE_SCAN) as ydl:
+                pl = ydl.extract_info(channel["url"], download=False)
+        except DownloadError as e:
+            return self._classify_error(e)
+        entries = [e for e in ((pl or {}).get("entries") or []) if e and (e.get("url") or e.get("webpage_url"))]
+        if not entries:
+            return LiveResult("offline")
+        upcoming = first_error = None
+        errors = 0
+        checked = entries[:RUMBLE_SCAN]
+        for ent in checked:
+            res = self._check_simple(ent.get("url") or ent["webpage_url"], "rumble")
+            if res.status == "live":
+                return res
+            if res.status == "upcoming" and upcoming is None:
+                upcoming = res
+            elif res.status == "error":
+                errors += 1
+                first_error = first_error or res
+        if upcoming:
+            return upcoming
+        if first_error and errors == len(checked):
+            return first_error          # Rumble refused every video we looked at
         return LiveResult("offline")
 
     @staticmethod

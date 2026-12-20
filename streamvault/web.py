@@ -471,7 +471,7 @@ def create_app(engine: Engine) -> Flask:
     # ----- brand, icons, SEO (public) -----
     BRAND = {"mark.svg", "icon.svg", "favicon.svg", "favicon-32.png", "apple-touch-icon.png", "icon-192.png",
              "icon-512.png", "icon-maskable-512.png", "og-image.png", "sg-500.woff2", "sg-700.woff2"}
-    SITE_DESC = ("StreamVault records YouTube, Kick, Twitch and TikTok live streams automatically, "
+    SITE_DESC = ("StreamVault records YouTube, Kick, Twitch, TikTok and Rumble live streams automatically, "
                  "downloads VODs and clips, and keeps everything in a private, searchable archive.")
 
     @app.get("/brand/<name>")

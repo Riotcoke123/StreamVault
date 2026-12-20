@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>StreamVault</title>
-<meta name="description" content="StreamVault records YouTube, Kick, Twitch and TikTok live streams automatically, downloads VODs and clips, and keeps a private, searchable archive.">
+<meta name="description" content="StreamVault records YouTube, Kick, Twitch, TikTok and Rumble live streams automatically, downloads VODs and clips, and keeps a private, searchable archive.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0B0F17">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
@@ -78,7 +78,7 @@ body.jobs-closed .jobs-h .iconbtn svg{transform:rotate(180deg)}body.jobs-closed 
 .av{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px;color:#fff;overflow:visible;position:relative}
 .av.sm{width:36px;height:36px;flex-basis:36px;font-size:14px}
 .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
-.av b.logo{border-radius:4px;width:16px;height:16px;right:-6px;bottom:-5px}.av b.logo-kick{background:#000 url(/img/kick.png) center/cover}.av b.logo-youtube{background:#000 url(/img/youtube.png) center/78% no-repeat}.av b.logo-twitch{background:url(/img/twitch.png) center/cover;border-radius:50%}.av b.logo-tiktok{background:url(/img/tiktok.png) center/cover;border-radius:50%}
+.av b.logo{border-radius:4px;width:16px;height:16px;right:-6px;bottom:-5px}.av b.logo-kick{background:#000 url(/img/kick.png) center/cover}.av b.logo-youtube{background:#000 url(/img/youtube.png) center/78% no-repeat}.av b.logo-twitch{background:url(/img/twitch.png) center/cover;border-radius:50%}.av b.logo-tiktok{background:url(/img/tiktok.png) center/cover;border-radius:50%}.av b.logo-rumble{background:#000 url(/img/rumble.svg) center/78% no-repeat}
 .pk{display:inline-flex;align-items:center;gap:8px}.pk i{width:18px;height:18px;border-radius:4px;display:inline-block}.pk i.kick{background:#000 url(/img/kick.png) center/cover}.pk i.youtube{background:url(/img/youtube.png) center/contain no-repeat}.pk i.twitch{background:url(/img/twitch.png) center/contain no-repeat}.pk i.tiktok{background:url(/img/tiktok.png) center/contain no-repeat}.pk i.rumble{background:url(/img/rumble.svg) center/contain no-repeat}
 .av b{z-index:1;position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:50%;border:2px solid var(--panel);display:grid;place-items:center}
 /* toolbar */
@@ -348,12 +348,12 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
 <div class="modal" id="addModal"><div class="mbox">
  <div class="mtabs"><button data-pane="pAdd" class="on">Add streamers</button><button data-pane="pRec">Record a live URL</button></div>
  <div class="mpane on" id="pAdd">
-  <textarea id="chIn" placeholder="One per line, for example:&#10;https://www.youtube.com/@channel&#10;https://kick.com/channel&#10;https://www.twitch.tv/channel&#10;https://www.tiktok.com/@user"></textarea>
+  <textarea id="chIn" placeholder="One per line, for example:&#10;https://www.youtube.com/@channel&#10;https://kick.com/channel&#10;https://www.twitch.tv/channel&#10;https://www.tiktok.com/@user&#10;https://rumble.com/c/channel"></textarea>
   <div class="row" style="margin-top:12px;gap:18px"><label class="chk fit"><input type="checkbox" id="chRec" checked> Record when live</label><label class="chk fit"><input type="checkbox" id="chVod"> Auto-download VODs</label></div>
   <div class="mfoot"><button class="btn" data-close>Cancel</button><button class="btn pri" onclick="addCh()">Add</button></div>
  </div>
  <div class="mpane" id="pRec">
-  <input id="oneUrl" placeholder="https://kick.com/..., https://www.twitch.tv/..., https://www.tiktok.com/@user/live or a YouTube live video URL">
+  <input id="oneUrl" placeholder="https://kick.com/..., https://www.twitch.tv/..., https://www.tiktok.com/@user/live, a Rumble live video URL or a YouTube live video URL">
   <p class="small mute" style="margin:10px 0 0">Starts recording right away. It shows up under Active Jobs.</p>
   <div class="mfoot"><button class="btn" data-close>Cancel</button><button class="btn pri" onclick="recOne()">● Record</button></div>
  </div>
@@ -385,7 +385,7 @@ const store={get(k,d){try{const v=localStorage.getItem('sv.'+k);return v==null?d
 /* ---------- avatars (initials, colour from name) ---------- */
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h%360}
 function avatar(name,p,small,ch){const n=String(name||'?').replace(/^@/,'');const ini=(n.match(/[A-Za-z0-9]/g)||['?']).slice(0,2).join('').toUpperCase();const h=hue(n);
- const pc=p==='youtube'?'var(--yt)':p==='kick'?'var(--kick)':p==='twitch'?'#a970ff':p==='tiktok'?'#25f4ee':'#71717a';
+ const pc=p==='youtube'?'var(--yt)':p==='kick'?'var(--kick)':p==='twitch'?'#a970ff':p==='tiktok'?'#25f4ee':p==='rumble'?'#85c742':'#71717a';
  const img=ch&&ch.avatar?`<img src="/avatars/${enc(ch.avatar)}?v=${Math.round(ch.avatar_at||0)}" alt="" loading="lazy" onerror="this.remove()">`:'';
  const badge=!p?'':LOGO[p]?`<b class="logo logo-${p}"></b>`:`<b style="background:${pc}"></b>`;
  return `<div class="av${small?' sm':''}" style="background:linear-gradient(135deg,hsl(${h} 55% 42%),hsl(${(h+40)%360} 60% 30%))">${esc(ini)}${img}${badge}</div>`}
@@ -488,7 +488,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-menu]');if
  if(!e.target.closest('.menu')&&!e.target.closest('[data-more]')&&!e.target.closest('[data-item]')&&!e.target.closest('[data-umenu]'))closeMenus()});
 addEventListener('resize',closeMenus);addEventListener('scroll',closeMenus,true);
 addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenus();closeModal()}});
-function buildPlat(){const ps=[...new Set(['youtube','kick','twitch','tiktok',...(S?S.channels.map(c=>c.platform):[])])];
+function buildPlat(){const ps=[...new Set(['youtube','kick','twitch','tiktok','rumble',...(S?S.channels.map(c=>c.platform):[])])];
  $('#platMenu').innerHTML=[['','All platforms'],...ps.map(p=>[p,pname(p)])].map(([v,l])=>`<button data-plat="${esc(v)}">${platF===v?'✓ ':'<span style="width:12px;display:inline-block"></span>'}${PLOGO[v]?`<img class="pl-ic" style="width:16px;height:16px" src="${PLOGO[v]}" alt="">`:''}${esc(l)}</button>`).join('')}
 $('#platMenu').onclick=e=>{const b=e.target.closest('[data-plat]');if(!b)return;platF=b.dataset.plat;$('#platLabel').textContent=platF?pname(platF):'All platforms';closeMenus();renderTable()};
 function buildCols(){$('#colMenu').innerHTML='<div class="lab">Show columns</div>'+COLS.filter(c=>!c.fixed&&(!c.admin||isAdm())).map(c=>`<label><input type="checkbox" class="ck" data-col="${c.k}" ${hidden.includes(c.k)?'':'checked'}> ${c.l}</label>`).join('')}

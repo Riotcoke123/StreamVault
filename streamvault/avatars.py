@@ -3,6 +3,7 @@
 YouTube: the channel's avatar from yt-dlp's channel info.
 Kick:    user.profile_pic from kick.com/api/v2/channels/<slug>.
 Twitch:  profileImageURL from Twitch's public GraphQL API.
+Rumble:  the channel photo on the public rumble.com/c/<name> page.
 Photos are saved in data/avatars/ and refreshed weekly. A photo uploaded from the dashboard
 replaces the automatic one and is never overwritten.
 """
@@ -50,6 +51,23 @@ def _tiktok_photo_url(ch: dict) -> str | None:
         m = re.search(r'"%s":"(https?:[^"]+)"' % key, r.text)
         if m:
             return m.group(1).encode().decode("unicode_escape").replace("\\/", "/")
+    return None
+
+
+def _rumble_photo_url(ch: dict) -> str | None:
+    """The channel's photo from its public Rumble page (Rumble refuses plain requests: act like Chrome)."""
+    from curl_cffi import requests as creq
+    r = creq.get(ch["url"], impersonate="chrome", timeout=25)
+    r.raise_for_status()
+    html = r.text
+    for pat in (r'<img[^>]+class="[^"]*channel-header--thumb[^"]*"[^>]+src="([^"]+)"',
+                r'<img[^>]+src="([^"]+)"[^>]+class="[^"]*channel-header--thumb[^"]*"',
+                r'class="[^"]*channel-header--thumb[^"]*"[^>]*style="[^"]*url\(([^)]+)\)',
+                r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"'):
+        m = re.search(pat, html, re.I)
+        if m:
+            url = m.group(1).strip("'\" ")
+            return ("https:" + url) if url.startswith("//") else url
     return None
 
 
@@ -161,12 +179,14 @@ class AvatarFetcher:
                 url = _twitch_photo_url(ch)
             elif ch["platform"] == "tiktok":
                 url = _tiktok_photo_url(ch)
+            elif ch["platform"] == "rumble":
+                url = _rumble_photo_url(ch)
             else:
                 url = _youtube_photo_url(ch, cfg.ytdlp_auth_opts())
             if not url:
                 return None
             return _download(url, avatar_dir(cfg) / file_stem(ch["key"]),
-                             impersonate=ch["platform"] in ("kick", "tiktok")).name
+                             impersonate=ch["platform"] in ("kick", "tiktok", "rumble")).name
         except Exception as e:
             log.info("profile photo for %s: %s", ch["key"], e)
             return None
@@ -187,11 +207,13 @@ class AvatarFetcher:
                 url = _twitch_photo_url(ch)
             elif ch["platform"] == "tiktok":
                 url = _tiktok_photo_url(ch)
+            elif ch["platform"] == "rumble":
+                url = _rumble_photo_url(ch)
             else:
                 url = _youtube_photo_url(ch, cfg.ytdlp_auth_opts())
             if not url:
                 raise ValueError("no profile photo found")
-            out = _download(url, avatar_dir(cfg) / file_stem(key), impersonate=ch["platform"] in ("kick", "tiktok"))
+            out = _download(url, avatar_dir(cfg) / file_stem(key), impersonate=ch["platform"] in ("kick", "tiktok", "rumble"))
             if cfg.get_channel(key) and not (cfg.get_channel(key) or {}).get("avatar_custom"):
                 cfg.update_channel(key, avatar=out.name, avatar_at=time.time())
             return True
