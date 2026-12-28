@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from .textclean import strip_emoji
 from . import procs
 from .archive import ArchiveStore
 from .avatars import AvatarFetcher, avatar_dir
@@ -584,7 +585,7 @@ class Engine:
         recs = list(self.recordings.values())
         self._save_resume(recs)
         if recs:
-            self.event(f"⏸ StreamVault is restarting: saving {len(recs)} recording(s); they carry on "
+            self.event(f"StreamVault is restarting: saving {len(recs)} recording(s); they carry on "
                        "automatically right after", "recording")
         for rec in recs:
             rec.for_restart = True
@@ -636,7 +637,7 @@ class Engine:
                 self._submit_export(it["archive_id"], None)
                 n += 1
         if n:
-            self.event(f"⟳ Resuming {n} upload(s) that were interrupted by the last restart", "archive")
+            self.event(f"Resuming {n} upload(s) that were interrupted by the last restart", "archive")
 
     def busy_counts(self) -> dict:
         rec = len(self.recordings)
@@ -711,7 +712,7 @@ class Engine:
                     "tags": [], "note": "Recovered after an interrupted recording", "recovered": True,
                 })
                 known.add(str(final))
-                self.event(f"♻ Recovered interrupted recording: {final.name}", "recording")
+                self.event(f"Recovered interrupted recording: {final.name}", "recording")
             except Exception as e:
                 log.warning("recovery of %s failed: %s", p, e)
 
@@ -737,7 +738,7 @@ class Engine:
             self.archive.update(it["archive_id"], repair_from=[],
                                 files=sorted(set(it.get("files") or []) | {str(f) for f in files}))
             if files:
-                self.event(f"🔧 Repaired '{it.get('title')}': merged it into {files[0].name}, uploading again",
+                self.event(f"Repaired '{it.get('title')}': merged it into {files[0].name}, uploading again",
                            "archive", it.get("owner"))
                 self.export_again(it["archive_id"])
             else:
@@ -830,7 +831,7 @@ class Engine:
 
         if deleted:
             gb = freed / 1024 ** 3
-            self.event(f"🧹 Deleted {deleted} video file{'s' if deleted != 1 else ''} older than "
+            self.event(f"Deleted {deleted} video file{'s' if deleted != 1 else ''} older than "
                        f"{hours:g} hours from the server ({gb:.2f} GB freed). Archive entries and upload links stay.",
                        "archive")
         if touched and self.config.export.get("local_archive", {}).get("enabled"):
@@ -845,10 +846,11 @@ class Engine:
         if time.time() - getattr(self, "_yt_block_said", 0) > 3600:
             self._yt_block_said = time.time()
             from .platforms import YT_BOT_MSG
-            self.event("⚠ " + YT_BOT_MSG, "error")
+            self.event("" + YT_BOT_MSG, "error")
 
     def event(self, msg: str, kind: str = "system", user: str | None = None, ip: str | None = None) -> None:
         """Something happened. Shown in the admin Activity log (kept in the database)."""
+        msg = strip_emoji(msg)
         log.info(msg)
         self.events.appendleft({"t": time.time(), "msg": msg, "kind": kind, "user": user})
         users = getattr(self, "users", None)
@@ -938,7 +940,7 @@ class Engine:
             st["status"] = "error"
             st["next_check"] = time.time() + min(interval * (2 ** min(st["failures"], 4)), 1800)
             if st["failures"] in (1, 4):
-                self.event(f"⚠ Couldn't check {ch['name']} ({ch['platform']}): {res.message}", "error", ch.get("owner"))
+                self.event(f"Couldn't check {ch['name']} ({ch['platform']}): {res.message}", "error", ch.get("owner"))
             return
         prev = st.get("seen_status")
         st["failures"] = 0
@@ -953,12 +955,12 @@ class Engine:
         # status-change notifications / hooks
         if res.status != prev:
             if res.status == "live":
-                self.event(f"🔴 {ch['name']} ({ch['platform']}) is LIVE: {res.title or res.url}", "stream", ch.get("owner"))
+                self.event(f"{ch['name']} ({ch['platform']}) is LIVE: {res.title or res.url}", "stream", ch.get("owner"))
                 self.run_hook("on_live_command", ch, title=res.title, url=res.url)
             elif res.status == "upcoming" and prev != "live":
-                self.event(f"⏰ {ch['name']} ({ch['platform']}) has a stream scheduled: {res.title or ''}", "stream", ch.get("owner"))
+                self.event(f"{ch['name']} ({ch['platform']}) has a stream scheduled: {res.title or ''}", "stream", ch.get("owner"))
             elif res.status == "offline" and prev == "live":
-                self.event(f"⚫ {ch['name']} ({ch['platform']}) went offline", "stream", ch.get("owner"))
+                self.event(f"{ch['name']} ({ch['platform']}) went offline", "stream", ch.get("owner"))
                 self.run_hook("on_offline_command", ch)
 
         if res.status == "live":
@@ -1007,7 +1009,7 @@ class Engine:
             self.recordings[ch["key"]] = rec
         self.state_of(ch["key"])["status"] = "recording"
         rec.start()
-        self.event(f"● Recording {ch['name']} ({ch['platform']}): {res.title or res.url}", "recording", ch.get("owner"))
+        self.event(f"Recording {ch['name']} ({ch['platform']}): {res.title or res.url}", "recording", ch.get("owner"))
         return rec
 
     def record_url(self, url: str, owner: str | None = None) -> Recording:
@@ -1049,7 +1051,7 @@ class Engine:
         if rec.status == "done":
             st["failures"] = 0
             st["next_check"] = time.time() + 20   # quick re-check: stream may have reconnected
-            self.event(f"✔ Saved {rec.channel['name']}: {', '.join(f.name for f in rec.files)}", "recording", rec.channel.get("owner"))
+            self.event(f"Saved {rec.channel['name']}: {', '.join(f.name for f in rec.files)}", "recording", rec.channel.get("owner"))
             self.run_hook("on_recording_done_command", rec.channel,
                           title=rec.meta.get("title") or rec.live.title, url=rec.live.url,
                           file=str(rec.files[0]) if rec.files else None)
@@ -1058,7 +1060,7 @@ class Engine:
             st["status"] = "error"
             st["message"] = (list(rec.log)[-1] if rec.log else "recording failed")
             st["next_check"] = time.time() + min(60 * (2 ** min(st["failures"], 4)), 1800)
-            self.event(f"✖ Recording failed for {rec.channel['name']}: {st['message']}", "error", rec.channel.get("owner"))
+            self.event(f"Recording failed for {rec.channel['name']}: {st['message']}", "error", rec.channel.get("owner"))
         self.finished_recordings.appendleft(rec.to_dict())
 
     # ---------- VODs ----------
@@ -1121,7 +1123,7 @@ class Engine:
             if job.status == "failed" and any(is_yt_bot_block(l) for l in job.log[-20:]):
                 self.yt_blocked()
             if job.kind != "sync" or job.done_count:
-                self.event(f"{'✔' if job.status.startswith('done') else '✖'} {job.label}: {job.status}"
+                self.event(f"{job.label}: {job.status}"
                            + (f" ({job.done_count} new)" if job.kind == "sync" else ""), "download", job.owner)
 
     # ---------- archive + export ----------

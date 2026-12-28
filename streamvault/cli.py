@@ -252,7 +252,7 @@ def _board(eng: Engine) -> list[str]:
         rec = eng.recordings.get(ch["key"])
         if rec:
             el = int(time.time() - rec.started)
-            status = f"● REC {el // 3600}:{el % 3600 // 60:02d}:{el % 60:02d}  {rec.size() / 1e6:,.0f} MB"
+            status = f"REC {el // 3600}:{el % 3600 // 60:02d}:{el % 60:02d}  {rec.size() / 1e6:,.0f} MB"
             detail = rec.meta.get("title") or rec.live.title or ""
         else:
             status = ("checking…" if st["checking"] and not st["last_check"] else st["status"]).upper()

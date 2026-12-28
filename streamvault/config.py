@@ -69,16 +69,13 @@ DEFAULT_EXPORT = {
     # pomf2.lain.la: free file host (1 GB per file; bigger files get split into parts).
     "lain": {"enabled": True, "types": "live,vod,clip", "max_mb": 1000, "split_large": True,
              "api_url": "https://pomf2.lain.la/upload.php"},
-    # catbox.moe: free file host, anonymous uploads (no userhash). 200 MB per file; bigger files
-    # get split into parts.
-    "catbox": {"enabled": True, "types": "live,vod,clip", "max_mb": 200, "split_large": True},
 }
 
 # Export destinations whose settings are fixed: always enabled, never changed from the
 # dashboard or config.yaml.
-LOCKED_EXPORTS = ("local_archive", "quax", "lain", "catbox")
+LOCKED_EXPORTS = ("local_archive", "quax", "lain")
 # Export sections that no longer exist; dropped from old config.yaml files on load.
-REMOVED_EXPORTS = ("http_api", "pcmemes")
+REMOVED_EXPORTS = ("http_api", "pcmemes", "catbox")   # catbox: blocks uploads from server IPs
 # Bumped when a default changes in a way old config.yaml files should pick up.
 CONFIG_VERSION = 3
 

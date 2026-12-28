@@ -23,6 +23,8 @@ from pathlib import Path
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .textclean import strip_emoji
+
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 MIN_PASSWORD = 8
 SCHEMA_VERSION = 1
@@ -215,7 +217,10 @@ class UserStore:
         sql += " ORDER BY t DESC, id DESC LIMIT ?"
         args.append(max(1, min(int(limit), 2000)))
         with self._lock:
-            return [dict(r) for r in self._db.execute(sql, args).fetchall()]
+            rows = [dict(r) for r in self._db.execute(sql, args).fetchall()]
+        for r in rows:                  # older entries were saved with emoji in them
+            r["msg"] = strip_emoji(r.get("msg") or "")
+        return rows
 
     def close(self) -> None:
         with self._lock:
