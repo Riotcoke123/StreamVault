@@ -94,7 +94,7 @@ body.jobs-closed .jobs-h .iconbtn svg{transform:rotate(180deg)}body.jobs-closed 
 /* ---------- archive items ---------- */
 .arc-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.arc-tools h2{margin:0}
 .arc-tools input{max-width:300px;margin-left:auto}
-.ai{display:grid;grid-template-columns:44px 1fr auto;gap:14px;padding:16px 4px;border-top:1px solid var(--line)}
+.ai{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;padding:16px 4px;border-top:1px solid var(--line)}
 .ai:first-child{border-top:0}
 .ai-body{min-width:0}
 .ai-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
@@ -106,8 +106,12 @@ body.jobs-closed .jobs-h .iconbtn svg{transform:rotate(180deg)}body.jobs-closed 
 .ai-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;align-items:center}
 .ai-file{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;margin-top:7px}
 .mirs{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.mir{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line2);border-radius:9px;padding:2px 3px 2px 9px;font-size:12.5px;background:#0d0d10}
-.mir>b{font-weight:600;color:var(--mute);margin-right:4px}
+.mir{display:inline-flex;flex-wrap:wrap;max-width:100%;min-width:0;box-sizing:border-box;align-items:center;gap:2px;border:1px solid var(--line2);border-radius:9px;padding:2px 3px 2px 9px;font-size:12.5px;background:#0d0d10}
+.mir>b{font-weight:600;color:var(--mute);margin-right:4px;white-space:nowrap}
+.mir .pt{display:inline-flex;align-items:center;white-space:nowrap}
+.mir a{white-space:nowrap}
+.mir.many{display:flex;width:100%}
+.mir .all{font-weight:600;color:var(--text)}
 .mir a{color:var(--text);text-decoration:none;padding:2px 6px;border-radius:6px}.mir a:hover{background:var(--hover)}
 .mir button{background:none;border:0;color:var(--mute);cursor:pointer;padding:3px 6px;border-radius:6px;font-size:12px}.mir button:hover{background:var(--hover);color:var(--text)}
 .mir.bad{border-color:#5a1d1d;background:#1d0b0b;color:var(--redtx);padding-right:3px}.mir.bad button{color:var(--redtx);font-weight:600}
@@ -253,7 +257,7 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
  <div class="vsep"></div><h1 id="pageTitle">Dashboard</h1>
 </div>
 <main>
-<div id="keepNote" class="keepbox" role="note" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Videos stay on this server for <b id="keepHrs">48 hours</b>, then they're deleted automatically. Use <b>⬇ Download</b> to save the ones you want to keep before then. <span class="m">Archive entries and the qu.ax / pomf2 / catbox upload links stay.</span></div></div>
+<div id="keepNote" class="keepbox" role="note" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Videos stay on this server for <b id="keepHrs">48 hours</b>, then they're deleted automatically. Use <b>Download</b> to save the ones you want to keep before then. <span class="m">Archive entries and the qu.ax / pomf2 upload links stay.</span></div></div>
 <div id="ffwarn" class="warnbox" style="display:none">ffmpeg wasn't found. Live recording and MP4 conversion need it. Install ffmpeg and make sure it's on your PATH, then restart StreamVault.</div>
 
 <!-- DASHBOARD -->
@@ -307,7 +311,7 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
 <section id="s-set">
  <div class="grid2">
  <div class="card"><h2>Recording & downloads</h2><div id="setForm"></div></div>
- <div class="card"><h2>Export destinations</h2><p class="small mute">Every finished recording, VOD and clip is uploaded automatically to qu.ax, pomf2.lain.la and catbox.moe (anonymously). Their settings are fixed. Each archive item also has upload buttons for them.</p><div id="expForm"></div></div>
+ <div class="card"><h2>Export destinations</h2><p class="small mute">Every finished recording, VOD and clip is uploaded automatically to qu.ax and pomf2.lain.la. Their settings are fixed. Each archive item also has upload buttons for them.</p><div id="expForm"></div></div>
  </div><div class="row"><span></span><button class="btn pri fit" onclick="saveSet()">Save settings</button></div>
  <div class="card"><div class="list-head"><h2>YouTube sign-in</h2><span class="cnt" id="ckState">…</span></div>
   <p class="small mute" style="margin:0 0 10px">If YouTube says <i>“Sign in to confirm you’re not a bot”</i>, it is blocking this server. Fix it by uploading YouTube cookies:
@@ -373,7 +377,7 @@ textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;colo
  <div class="mpane" id="pRec">
   <input id="oneUrl" placeholder="https://kick.com/..., https://www.twitch.tv/..., https://www.tiktok.com/@user/live, a Rumble live video URL or a YouTube live video URL">
   <p class="small mute" style="margin:10px 0 0">Starts recording right away. It shows up under Active Jobs.</p>
-  <div class="mfoot"><button class="btn" data-close>Cancel</button><button class="btn pri" onclick="recOne()">● Record</button></div>
+  <div class="mfoot"><button class="btn" data-close>Cancel</button><button class="btn pri" onclick="recOne()">Record</button></div>
  </div>
 </div></div>
 <div id="toast"></div>
@@ -522,7 +526,7 @@ $('#actMenu').onclick=async e=>{const b=e.target.closest('[data-act]');if(!b||!S
  refresh()};
 function openRowMenu(btn,key){const c=chan(key);if(!c)return;const k=enc(key);
  $('#rowMenu').innerHTML=`<div class="lab">${esc(c.name)}</div>
- ${c.recording?`<button data-r="stop">■ Stop recording</button>`:`<button data-r="check">Check now</button>`}
+ ${c.recording?`<button data-r="stop">Stop recording</button>`:`<button data-r="check">Check now</button>`}
  <button data-r="sync">Get VODs now</button>
  <label><input type="checkbox" class="ck" data-r="vods" ${c.auto_vods?'checked':''}> Auto-download VODs</label>
  <a href="${esc(c.url)}" target="_blank" rel="noopener">Open channel ↗</a>
@@ -598,7 +602,7 @@ function actLive(on){clearInterval(actTimer);if(on){loadAct();actTimer=setInterv
 /* ---------- YouTube cookies (admins) ---------- */
 async function loadCookies(){const r=await fetch('/api/settings/cookies');if(!r.ok)return;const c=await r.json();
  $('#ckState').textContent=c.set&&c.ours?'on':c.set?'on (custom file)':'off';$('#ckDel').hidden=!c.ours;
- $('#ckInfo').innerHTML=c.ours?`✅ ${c.youtube} YouTube cookies · uploaded ${agoTxt(c.uploaded)}${c.expires?` · they expire ${new Date(c.expires*1000).toLocaleDateString()}`:''}`:c.set?`Using <code>${esc(c.file)}</code>`:'<span class="mute">No cookies uploaded.</span>'}
+ $('#ckInfo').innerHTML=c.ours?`${c.youtube} YouTube cookies · uploaded ${agoTxt(c.uploaded)}${c.expires?` · they expire ${new Date(c.expires*1000).toLocaleDateString()}`:''}`:c.set?`Using <code>${esc(c.file)}</code>`:'<span class="mute">No cookies uploaded.</span>'}
 async function upCookies(inp){const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);
  const r=await fetch('/api/settings/cookies',{method:'POST',headers:{'X-StreamVault':'1'},body:fd});const j=await r.json().catch(()=>({}));
  inp.value='';if(!r.ok||!j.ok)return toast(j.error||'Upload failed',1);toast('YouTube cookies saved'+(j.dropped?` (${j.dropped.toLocaleString()} cookies from other sites were thrown away)`:''));loadCookies()}
@@ -640,8 +644,8 @@ function renderUsers(){if(!USERS)return;$('#signupOn').checked=USERS.allow_signu
    <div class="side"><button class="btn sm" data-u="pw" data-n="${esc(u.name)}">Reset password</button><button class="more" data-umenu="${esc(u.name)}" data-a="${u.admin?1:0}" data-pic="${u.avatar?1:0}" data-me="${mine?1:0}" title="More">⋯</button></div></div>`}).join('')}
 $('#userRows').addEventListener('click',e=>{const b=e.target.closest('[data-umenu]');if(!b)return;e.stopPropagation();const n=b.dataset.umenu;
  if(openMenu==='userMenu'&&$('#userMenu').dataset.n===n){closeMenus();return}
- $('#userMenu').innerHTML=`<div class="lab">${esc(n)}</div><button data-u="pic" data-n="${esc(n)}">🖼 ${b.dataset.pic==='1'?'Change':'Add'} profile photo</button>${b.dataset.pic==='1'?`<button data-u="nopic" data-n="${esc(n)}">Remove profile photo</button>`:''}
-  <button data-u="adm" data-n="${esc(n)}" data-a="${b.dataset.a}">${b.dataset.a==='1'?'Remove admin':'★ Make admin'}</button>${b.dataset.me==='1'?'':`<hr><button data-u="del" data-n="${esc(n)}" class="danger">✕ Delete account…</button>`}`;
+ $('#userMenu').innerHTML=`<div class="lab">${esc(n)}</div><button data-u="pic" data-n="${esc(n)}">${b.dataset.pic==='1'?'Change':'Add'} profile photo</button>${b.dataset.pic==='1'?`<button data-u="nopic" data-n="${esc(n)}">Remove profile photo</button>`:''}
+  <button data-u="adm" data-n="${esc(n)}" data-a="${b.dataset.a}">${b.dataset.a==='1'?'Remove admin':'Make admin'}</button>${b.dataset.me==='1'?'':`<hr><button data-u="del" data-n="${esc(n)}" class="danger">Delete account…</button>`}`;
  $('#userMenu').dataset.n=n;showMenu('userMenu',b,true)});
 $('#userMenu').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;closeMenus();$('#userRows').onclick({target:b})};
 $('#signupOn').onchange=e=>api('POST','/api/users/signup',{on:e.target.checked}).then(()=>toast(e.target.checked?'Anyone can now create an account':'New sign-ups are off')).then(loadUsers);
@@ -686,10 +690,10 @@ function render(){
 }
 function rel(p){const root=S.download_dir.replace(/\\/g,'/').replace(/\/$/,'');p=p.replace(/\\/g,'/');return p.startsWith(root+'/')?'/files/'+p.slice(root.length+1).split('/').map(enc).join('/'):null}
 function fileLinks(f){const u=rel(f);const n=f.split(/[\\/]/).pop();
- return u?`<div class="ai-acts"><a class="btn sm pri" href="${u}" target="_blank">▶ Play</a><a class="btn sm" href="${u}?download=1" download>⬇ Download</a><span class="small mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(n)}</span></div>`:`<div class="small mute">${esc(n)}</div>`}
+ return u?`<div class="ai-acts"><a class="btn sm pri" href="${u}" target="_blank">Play</a><a class="btn sm" href="${u}?download=1" download>Download</a><span class="small mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(n)}</span></div>`:`<div class="small mute">${esc(n)}</div>`}
 function copyTxt(u){navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast('Couldn’t copy',1))}
 let arcEditing=null;
-const HOSTS=[['quax','qu.ax'],['lain','pomf2.lain.la'],['catbox','catbox.moe']];
+const HOSTS=[['quax','qu.ax'],['lain','pomf2.lain.la']];
 const HOSTL={quax:'qu.ax',lain:'pomf2',catbox:'catbox'};
 function upTo(id,n,l){post('/api/archive/'+id+'/export',{only:n}).then(()=>toast('Uploading to '+l+'…'))}
 const isVid=f=>/\.(mp4|webm|mkv|ts|m4a|mp3)$/i.test(f);
@@ -700,10 +704,11 @@ function arcItem(i){
  const vids=(i.files||[]).filter(isVid), gone=(i.deleted_files||[]).length&&!vids.length;
  const exps=Object.entries(i.exports||{}).filter(([n])=>n!=='local_archive');
  const mirrors=exps.filter(([n,r])=>r.ok&&(r.urls||(r.url&&/^https?:/.test(r.url)))).map(([n,r])=>{const us=r.urls||[r.url];
-   return `<span class="mir ok-dot"><b>${esc(HOSTL[n]||n)}</b>${us.map((u,k)=>`<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${us.length>1?'Part '+(k+1):'Open'} ↗</a><button title="Copy link" onclick="copyTxt('${esc(u)}')">⧉</button>`).join('')}</span>`}).join('');
- const failed=exps.filter(([n,r])=>r.ok===false).map(([n,r])=>`<span class="mir bad" title="${esc(r.error||'')}">${esc(HOSTL[n]||n)} upload failed<button onclick="upTo('${i.archive_id}','${n}','${esc(HOSTL[n]||n)}')">Retry</button></span>`).join('');
+   const all=us.length>1?`<button class="all" title="Copy all ${us.length} links" onclick="copyTxt(this.dataset.u)" data-u="${esc(us.join('\n'))}">Copy all ${us.length}</button>`:'';
+   return `<span class="mir ok-dot${us.length>6?' many':''}"><b>${esc(HOSTL[n]||n)}</b>${us.map((u,k)=>`<span class="pt"><a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${us.length>1?'Part '+(k+1):'Open'} ↗</a><button title="Copy link" onclick="copyTxt('${esc(u)}')">⧉</button></span>`).join('')}${all}</span>`}).join('');
+ const failed=exps.filter(([n,r])=>r.ok===false&&HOSTS.some(h=>h[0]===n)).map(([n,r])=>`<span class="mir bad" title="${esc(r.error||'')}">${esc(HOSTL[n]||n)} upload failed<button onclick="upTo('${i.archive_id}','${n}','${esc(HOSTL[n]||n)}')">Retry</button></span>`).join('');
  const plays=vids.map((f,k)=>{const u=rel(f);if(!u)return'';const pn=vids.length>1?' part '+(k+1):'';
-   return `<a class="btn sm pri" href="${u}" target="_blank">▶ Play${pn}</a><a class="btn sm" href="${u}?download=1" download>⬇ Download${pn}</a>`}).join('');
+   return `<a class="btn sm pri" href="${u}" target="_blank">Play${pn}</a><a class="btn sm" href="${u}?download=1" download>Download${pn}</a>`}).join('');
  const meta=[i.channel?`<span>${esc(i.channel)}</span>`:'',isAdm()&&i.owner?ownerTag(i.owner):'',i.source_url?`<a href="${esc(i.source_url)}" target="_blank" rel="noopener">source ↗</a>`:''].filter(Boolean).join('<span class="mute">·</span>');
  return `<div class="ai">${avatar(i.channel||i.title,i.platform,0,ch)}
  <div class="ai-body">
@@ -711,7 +716,7 @@ function arcItem(i){
   <div class="ai-title">${esc(i.title)}</div>
   <div class="ai-meta">${meta}</div>
   ${(i.tags||[]).length||i.note?`<div style="margin-top:6px">${(i.tags||[]).map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}${i.note?`<span class="small mute"> ${esc(i.note)}</span>`:''}</div>`:''}
-  ${gone?`<div class="gone">🧹 Video removed from the server after ${KEEPH()} hours${mirrors?'. The links below still work.':'.'}</div>`:''}
+  ${gone?`<div class="gone">Video removed from the server after ${KEEPH()} hours${mirrors?'. The links below still work.':'.'}</div>`:''}
   ${plays?`<div class="ai-acts">${plays}</div>`:''}
   ${mirrors||failed?`<div class="mirs">${mirrors}${failed}</div>`:''}
   ${vids.length?`<div class="ai-file" title="${esc(vids.map(f=>f.split(/[\\/]/).pop()).join('\n'))}">${esc(vids.map(f=>f.split(/[\\/]/).pop()).join(' · '))}</div>`:''}
@@ -726,7 +731,7 @@ function renderArc(){if(!S||arcEditing)return;const q=$('#arcQ').value.toLowerCa
  $('#arcList').innerHTML=items.length?items.map(arcItem).join(''):`<div class="empty">${q?'Nothing matches your search.':mineOnly&&S.archive.length?'Nothing in your own archive yet. Switch to “Everyone’s archive” to see other users’ recordings.':'Nothing archived yet.'}</div>`}
 $('#arcList').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(!b)return;e.stopPropagation();const id=b.dataset.item;
  if(openMenu==='itemMenu'&&$('#itemMenu').dataset.id===id){closeMenus();return}
- $('#itemMenu').innerHTML=`<button data-a="edit">✎ Edit title, tags, note</button><button data-a="re">⟳ Upload again everywhere</button>${HOSTS.map(([n,l])=>`<button data-a="up" data-n="${n}" data-l="${l}">⬆ Upload to ${l}</button>`).join('')}<hr><button data-a="del" class="danger">✕ Remove from archive…</button>`;
+ $('#itemMenu').innerHTML=`<button data-a="edit">Edit title, tags, note</button><button data-a="re">Upload again everywhere</button>${HOSTS.map(([n,l])=>`<button data-a="up" data-n="${n}" data-l="${l}">Upload to ${l}</button>`).join('')}<hr><button data-a="del" class="danger">Remove from archive…</button>`;
  $('#itemMenu').dataset.id=id;showMenu('itemMenu',b,true)});
 $('#itemMenu').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=$('#itemMenu').dataset.id;closeMenus();
  if(b.dataset.a==='edit')editItem(id);if(b.dataset.a==='re')post('/api/archive/'+id+'/export').then(()=>toast('Uploading again…'));
